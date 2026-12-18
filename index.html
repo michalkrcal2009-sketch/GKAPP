@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>GK Training</title>
+<meta name="claude:search" content="Tmavá mobilní aplikace GK Training pro trenéry brankářů a brankáře ve fotbale. Trenér a hráč mají účet a profil (klub, věk, licence, výška, váha, noha, fotka). Trenér přidává cviky s videem nebo obrázkem, skládá tréninky a vytváří skupinu s kódem. Hráč se připojí kódem a filtruje cviky podle kategorie. Profesionální sportovní vzhled s neonovým akcentem.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0f14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0f14;--s1:#111a23;--s2:#18232f;--line:#223040;--text:#eaf1f7;--mute:#8a9bad;--neon:#27f0c8;--on-neon:#03211b;--hot:#ff5470;--hd:"Barlow Condensed","Arial Narrow",Arial,sans-serif;--bd:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--glow:radial-gradient(120% 55% at 50% 0,#102431 0,#0a0f14 62%);color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*:before,*:after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--glow),var(--bg);background-repeat:no-repeat;background-attachment:fixed;color:var(--text);font-family:var(--bd);font-size:16px;line-height:1.35;max-width:480px;margin-inline:auto;padding-bottom:96px}
+button,input{font-family:inherit}
+button{-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:var(--hd);margin:0}
+:is(input,button,a):focus-visible{outline:2px solid var(--neon);outline-offset:2px}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.gone{display:none!important}
+
+/* knihovna */
+header{padding:70px 20px 6px}
+header h1{font-size:38px;line-height:1;font-weight:700}
+.sub{color:var(--mute);font-size:15px;margin-top:4px}
+.search{position:relative;margin:12px 20px 6px}
+.search .ic{position:absolute;left:14px;top:50%;margin-top:-11px;color:var(--mute)}
+.in,.search input{width:100%;background:var(--s1);border:1px solid var(--line);color:var(--text);padding:13px 14px;border-radius:12px;font-size:17px}
+.search input{padding-left:44px}
+.in::placeholder,.search input::placeholder{color:#5f7184}
+.group{padding:6px 20px 0}
+.group p{margin:6px 0;color:var(--mute);font-size:13px;font-weight:600}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+.wrapc{flex-wrap:wrap;overflow:visible}
+.chip{flex:none;border:1px solid var(--line);background:var(--s1);color:var(--text);padding:8px 14px;border-radius:999px;font-size:15px;font-weight:500;cursor:pointer;transition:background .15s,color .15s}
+.chip[aria-pressed="true"]{background:var(--neon);color:var(--on-neon);border-color:var(--neon);font-weight:600}
+.count{padding:12px 20px 6px;color:var(--mute);font-size:14px}
+ul{list-style:none;margin:0;padding:0 20px;display:grid;gap:10px}
+li{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:10px;display:flex;gap:12px;align-items:center}
+.th{flex:none;width:56px;height:56px;border-radius:12px;background:rgba(39,240,200,.1);color:var(--neon);display:flex;align-items:center;justify-content:center;font-family:var(--hd);font-size:28px;font-weight:700;overflow:hidden}
+.th img{width:100%;height:100%;object-fit:cover}
+li .body{flex:1;min-width:0;cursor:pointer}
+li h2{font-size:21px;line-height:1.1;font-weight:700;margin:0 0 6px}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{font-size:12.5px;font-weight:500;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:2px 9px}
+.pill.cat{color:var(--neon);border-color:rgba(39,240,200,.35);background:rgba(39,240,200,.08)}
+.add{flex:none;width:42px;height:42px;border-radius:50%;border:1.5px solid var(--line);background:var(--s2);color:var(--neon);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.add[aria-pressed="true"]{background:var(--neon);color:var(--on-neon);border-color:var(--neon)}
+.empty{padding:34px 20px;text-align:center;color:var(--mute);font-size:16px}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px));background:rgba(17,26,35,.92);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;max-width:480px;margin-inline:auto}
+.bar span{font-size:16px;font-weight:500}
+.bar button{height:44px;padding:0 20px;border:0;border-radius:12px;background:var(--neon);color:var(--on-neon);font-family:var(--hd);font-size:20px;font-weight:700;cursor:pointer}
+.bar button:disabled{opacity:.35;cursor:default}
+body.ro .add,body.ro .bar,body.ro #d-add{display:none}
+body.pl .search,body.pl .group{display:none}
+#d-del{display:none}
+body.browse #d-del{display:flex}
+
+/* detail cviku */
+.sheet{position:fixed;inset:0;z-index:20;overflow-y:auto;max-width:480px;margin-inline:auto;background:var(--glow),var(--bg);padding:calc(70px + env(safe-area-inset-top,0px)) 20px 28px;display:none}
+.sheet.open{display:block}
+.sheet h2{font-size:38px;line-height:1.05;font-weight:700;margin-bottom:10px}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:16px}
+.card .lbl{color:var(--mute);font-size:13px;font-weight:600;margin-bottom:4px}
+.card .src{font-size:17px;word-break:break-word}
+.src a{color:var(--neon)}
+#d-media img,#d-media video{width:100%;border-radius:16px;border:1px solid var(--line);margin-top:16px;display:block;background:#000}
+.act{display:flex;flex-direction:column;gap:10px;margin-top:20px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;height:50px;border-radius:14px;border:1.5px solid var(--neon);background:transparent;color:var(--neon);font-family:var(--hd);font-size:21px;font-weight:700;text-decoration:none;cursor:pointer}
+.btn.main{background:var(--neon);color:var(--on-neon)}
+.btn.warn{border-color:var(--hot);color:var(--hot)}
+
+/* obrazovky */
+.splash{position:fixed;inset:0;z-index:30;background:var(--glow),var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:env(safe-area-inset-top,0px) 24px env(safe-area-inset-bottom,0px);overflow-y:auto}
+.splash>*{position:relative}
+.brandbg:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(39,240,200,.045) 0 56px,transparent 56px 112px);pointer-events:none}
+.logo{width:92px;height:92px;border-radius:26px;background:rgba(39,240,200,.1);border:1.5px solid rgba(39,240,200,.45);display:flex;align-items:center;justify-content:center;color:var(--neon);margin-bottom:6px}
+.brandbg h1{font-size:clamp(52px,17vw,76px);line-height:.95;font-weight:800;text-align:center}
+.tagline{color:var(--mute);font-size:17px;text-align:center;max-width:280px}
+.pri{height:54px;padding:0 56px;border:0;border-radius:14px;background:var(--neon);color:var(--on-neon);font-family:var(--hd);font-size:24px;font-weight:700;cursor:pointer;box-shadow:0 6px 24px rgba(39,240,200,.18)}
+.brandbg .pri{margin-top:22px}
+.role{z-index:29;overflow-y:auto;justify-content:safe center;padding-top:calc(72px + env(safe-area-inset-top,0px));padding-bottom:28px}
+.role>*{width:100%;max-width:360px}
+.role h2{font-size:42px;font-weight:700;text-align:center;line-height:1}
+.role .lead,.role .note{text-align:center}
+.role .pri{padding:0}
+.scr{z-index:29;overflow-y:auto;justify-content:flex-start;align-items:stretch;gap:12px;padding:calc(72px + env(safe-area-inset-top,0px)) max(20px,calc((100vw - 480px)/2)) 32px}
+.scr h2{font-size:40px;font-weight:700;line-height:1}
+.scr .pri{width:100%;padding:0}
+.lead{color:var(--mute);font-size:16px}
+.note{color:var(--mute);font-size:14px}
+.fl{color:var(--mute);font-size:13px;font-weight:600;margin-top:6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.err{color:var(--hot);font-size:15px;min-height:20px}
+.ok{color:var(--neon);font-size:15px;min-height:20px}
+.prev{width:100%;border-radius:12px;border:1px solid var(--line);display:block;background:#000}
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.th-item{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);aspect-ratio:4/3;background:var(--s1)}
+.th-item img{width:100%;height:100%;object-fit:cover;display:block}
+.th-rm{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(10,15,20,.82);color:var(--text);font-size:15px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px}
+.seg button{height:42px;border:0;border-radius:10px;background:transparent;color:var(--mute);font-size:16px;font-weight:600;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--neon);color:var(--on-neon)}
+.codebox{text-align:center;font-family:var(--hd);font-size:52px;font-weight:800;letter-spacing:3px;color:var(--neon);background:var(--s1);border:1.5px dashed rgba(39,240,200,.6);border-radius:18px;padding:12px}
+.gn{font-family:var(--hd);font-size:30px;font-weight:700}
+
+/* menu */
+.opt{display:flex;align-items:center;gap:14px;width:100%;background:var(--s1);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:12px 14px;text-align:left;cursor:pointer;min-height:68px;transition:border-color .15s}
+.opt:hover{border-color:rgba(39,240,200,.5)}
+.opt .ib{flex:none;width:44px;height:44px;border-radius:12px;background:rgba(39,240,200,.1);color:var(--neon);display:flex;align-items:center;justify-content:center}
+.opt .tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.opt b{font-size:17px;font-weight:600}
+.opt small{color:var(--mute);font-size:14px;margin-top:1px}
+.opt>.ic{color:var(--mute);width:20px;height:20px}
+.opt.out{background:transparent;margin-top:8px}
+.opt.out .ib{background:var(--s2);color:var(--mute)}
+.pcard{display:flex;align-items:center;gap:14px;width:100%;background:linear-gradient(135deg,rgba(39,240,200,.11),rgba(39,240,200,.02) 60%),var(--s1);border:1px solid rgba(39,240,200,.28);border-radius:18px;padding:14px;text-align:left;color:var(--text);cursor:pointer}
+.pcard .tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.pcard b{font-family:var(--hd);font-size:27px;font-weight:700;line-height:1.05}
+.pcard small{color:var(--mute);font-size:14px}
+.pcard small.st{color:var(--text);opacity:.85;margin-top:2px}
+.pcard>.ic{color:var(--mute);width:20px;height:20px}
+.av{flex:none;width:58px;height:58px;border-radius:50%;background:var(--s2);border:2px solid var(--neon);display:flex;align-items:center;justify-content:center;font-family:var(--hd);font-size:24px;font-weight:700;color:var(--neon);overflow:hidden}
+.av img{width:100%;height:100%;object-fit:cover}
+.av.big{width:88px;height:88px;font-size:34px}
+.prow{display:flex;align-items:center;gap:16px;margin:4px 0 6px}
+.pcol{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.pcol b{font-family:var(--hd);font-size:30px;font-weight:700;line-height:1}
+.pcol small{color:var(--mute);font-size:14px;margin-top:-4px}
+
+#corner{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:14px;z-index:60;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(17,26,35,.9);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M9 8h6"/></symbol>
+<symbol id="i-clip" viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.2a3.2 3.2 0 0 1 0 5.6M18 14.3c1.9.8 3 2.7 3 5.7"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></symbol>
+<symbol id="i-out" viewBox="0 0 24 24"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+</defs></svg>
+
+<button id="corner" aria-label="Zpět" style="display:none"><svg class="ic"><use href="#i-back"/></svg></button>
+
+<div class="splash brandbg" id="splash">
+  <div class="logo"><svg viewBox="0 0 48 38" width="54" height="42" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 34V5h38v29"/><path d="M14 5v13M24 5v13M34 5v13M5 14h38" stroke-width="1.4" opacity=".55"/></svg></div>
+  <h1>GK Training</h1>
+  <div class="tagline">Brankářské tréninky na jednom místě</div>
+  <button class="pri" id="start">Start</button>
+</div>
+
+<div class="splash role gone" id="role">
+  <h2>Kdo jsi?</h2>
+  <div class="lead">Vyber roli. Účet si vytvoříš v dalším kroku.</div>
+  <button class="opt" data-role="coach"><span class="ib"><svg class="ic"><use href="#i-clip"/></svg></span><span class="tx"><b>Trenér</b><small>Přidávám cviky a skládám tréninky</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
+  <button class="opt" data-role="player"><span class="ib"><svg class="ic"><use href="#i-user"/></svg></span><span class="tx"><b>Hráč</b><small>Podívám se na cviky a tréninky</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
+</div>
+
+<div class="splash role gone" id="login">
+  <h2 id="a-h">Přihlášení</h2>
+  <div class="seg" id="a-tabs"></div>
+  <input class="in" id="u-name" autocomplete="username" placeholder="Jméno" aria-label="Jméno">
+  <input class="in" id="u-pass" type="password" autocomplete="current-password" placeholder="Heslo" aria-label="Heslo">
+  <div class="err" id="u-err" role="alert"></div>
+  <button class="pri" id="u-go">Přihlásit</button>
+  <div class="note">Ukázka: účty a hesla se ukládají jen v tomto prohlížeči.</div>
+</div>
+
+<div class="splash scr gone" id="cmenu">
+  <h2>Domů</h2>
+  <div id="c-body" style="display:contents"></div>
+</div>
+
+<div class="splash scr gone" id="prof">
+  <h2>Můj profil</h2>
+  <div class="prow">
+    <span class="av big" id="pf-av"></span>
+    <div class="pcol"><b id="pf-name"></b><small id="pf-role"></small><button class="chip" id="pf-photo">Přidat fotku</button></div>
+  </div>
+  <input type="file" id="pf-file" accept="image/*" hidden>
+  <label class="fl" for="pf-club">Klub</label>
+  <input class="in" id="pf-club" placeholder="Např. SK Slavia Praha" autocomplete="off">
+  <label class="fl" for="pf-age">Věk</label>
+  <input class="in" id="pf-age" type="number" inputmode="numeric" min="5" max="99" placeholder="Např. 19">
+  <div id="pf-coach">
+    <div class="fl">Trenérská licence</div>
+    <div class="chips wrapc" id="pf-lic"></div>
+    <input class="in" id="pf-lic-c" placeholder="Nebo napiš jinou licenci" aria-label="Jiná licence" style="margin-top:6px">
+  </div>
+  <div id="pf-player" style="display:contents">
+    <div class="two">
+      <div><label class="fl" for="pf-h">Výška (cm)</label><input class="in" id="pf-h" type="number" inputmode="numeric" placeholder="185"></div>
+      <div><label class="fl" for="pf-w">Váha (kg)</label><input class="in" id="pf-w" type="number" inputmode="numeric" placeholder="80"></div>
+    </div>
+    <div class="fl">Silnější noha</div>
+    <div class="chips wrapc" id="pf-foot"></div>
+  </div>
+  <div class="err" id="pf-err" role="alert"></div>
+  <button class="pri" id="pf-save">Uložit profil</button>
+  <div class="ok" id="pf-ok" role="status"></div>
+</div>
+
+<div class="splash scr gone" id="xform">
+  <h2>Nový cvik</h2>
+  <label class="fl" for="x-name">Název cviku</label>
+  <input class="in" id="x-name" placeholder="Např. Reakce na odrazy">
+  <label class="fl" for="x-src">Odkud jsi čerpal inspiraci</label>
+  <input class="in" id="x-src" placeholder="Trenér, kniha, odkaz nebo „vlastní“">
+  <div class="fl">Pro kolik brankářů</div>
+  <div class="chips wrapc" id="x-g"></div>
+  <div class="fl">Kategorie – na co je cvik zaměřený</div>
+  <div class="chips wrapc" id="x-c"></div>
+  <input class="in" id="x-cust" placeholder="Nebo napiš vlastní kategorii" aria-label="Vlastní kategorie">
+
+  <div class="fl">Video z galerie (nepovinné)</div>
+  <div class="row">
+    <button class="chip" type="button" id="x-vpick">Vybrat video z galerie</button>
+    <button class="chip gone" type="button" id="x-vrm">Odebrat video</button>
+  </div>
+  <input type="file" id="x-vfile" accept="video/*" hidden>
+  <video class="prev gone" id="x-vprev" controls playsinline></video>
+
+  <div class="fl">Obrázky z galerie – můžeš přidat více fotek (nepovinné)</div>
+  <div class="row">
+    <button class="chip" type="button" id="x-pick">Přidat fotky z galerie</button>
+    <button class="chip gone" type="button" id="x-rm">Odebrat všechny fotky</button>
+  </div>
+  <input type="file" id="x-file" accept="image/*" multiple hidden>
+  <div class="thumbs gone" id="x-thumbs"></div>
+
+  <div class="err" id="x-err" role="alert"></div>
+  <button class="pri" id="x-save">Uložit cvik</button>
+  <div class="ok" id="x-ok" role="status"></div>
+</div>
+
+<div class="splash scr gone" id="tform">
+  <h2>Název tréninku</h2>
+  <div class="lead" id="t-sum"></div>
+  <input class="in" id="t-name" placeholder="Např. Čtvrtek – reakce" aria-label="Název tréninku">
+  <div class="err" id="t-err" role="alert"></div>
+  <button class="pri" id="t-save">Uložit trénink</button>
+</div>
+
+<div class="splash scr gone" id="tlist">
+  <h2>Moje tréninky</h2>
+  <div id="tl-items" style="display:contents"></div>
+</div>
+
+<div class="splash scr gone" id="group">
+  <h2>Moje skupina</h2>
+  <div id="g-body" style="display:contents"></div>
+</div>
+
+<div class="splash scr gone" id="pmenu">
+  <h2>Domů</h2>
+  <div id="p-opts" style="display:contents"></div>
+</div>
+
+<div class="splash scr gone" id="join">
+  <h2>Připojit se ke skupině</h2>
+  <div class="lead">Zadej kód, který ti dal trenér (např. GK-7x9M2p).</div>
+  <input class="in" id="j-code" placeholder="Např. GK-7x9M2p" autocapitalize="characters" aria-label="Kód skupiny">
+  <div class="err" id="j-err" role="alert"></div>
+  <button class="pri" id="j-go">Připojit</button>
+  <div class="note">Přednastavené kódy GK-7x9M2p až GK-3x9P4m fungují na všech zařízeních.</div>
+</div>
+
+<div class="splash scr gone" id="ptrain">
+  <h2 id="pt-h">Tréninky</h2>
+  <div id="pt-items" style="display:contents"></div>
+</div>
+
+<header>
+  <h1 id="ttl">Knihovna cviků</h1>
+  <div class="sub" id="sub"></div>
+</header>
+<div class="search"><svg class="ic"><use href="#i-search"/></svg><input id="q" type="search" placeholder="Hledat cvik" aria-label="Hledat cvik"></div>
+<div class="group"><p>Kategorie</p><div class="chips" id="f-cat"></div></div>
+<div class="group"><p>Počet brankářů</p><div class="chips" id="f-g"></div></div>
+<div class="count" id="count"></div>
+<ul id="list"></ul>
+<div class="empty" id="empty"></div>
+
+<div class="sheet" id="sheet" role="dialog" aria-label="Detail cviku">
+  <h2 id="d-name"></h2>
+  <div class="pills" id="d-pills"></div>
+  <div id="d-media"></div>
+  <div class="card"><div class="lbl">Inspirace</div><div class="src" id="d-src"></div></div>
+  <div class="act">
+    <button class="btn main" id="d-add"></button>
+    <button class="btn warn" id="d-del"></button>
+  </div>
+</div>
+
+<div class="bar">
+  <span id="sel">Trénink je prázdný</span>
+  <button id="go" disabled>Uložit trénink</button>
+</div>
+
+<script>
+function $(id){return document.getElementById(id)}
+var CATS=["Chytání","Reakce","Nohy","Centry","1 na 1"];
+var LIC=["Bez licence","UEFA C","UEFA B","UEFA A","UEFA Pro","UEFA GK B","UEFA GK A"];
+var FOOT={"Pravá":"pravá noha","Levá":"levá noha","Obě":"obě nohy"};
+
+/* 20 složitějších přednastavených kódů dostupných napříč zařízeními */
+var PRESET_CODES=[
+  {code:"GK-7x9M2p",coach:"Trenér GK",group:"Skupina 01"},
+  {code:"GK-4r8Q5n",coach:"Trenér GK",group:"Skupina 02"},
+  {code:"GK-9t2W7v",coach:"Trenér GK",group:"Skupina 03"},
+  {code:"GK-3k6Z8b",coach:"Trenér GK",group:"Skupina 04"},
+  {code:"GK-6m9D4y",coach:"Trenér GK",group:"Skupina 05"},
+  {code:"GK-8v3F7h",coach:"Trenér GK",group:"Skupina 06"},
+  {code:"GK-2p7L9c",coach:"Trenér GK",group:"Skupina 07"},
+  {code:"GK-5n4R6j",coach:"Trenér GK",group:"Skupina 08"},
+  {code:"GK-8w2T5m",coach:"Trenér GK",group:"Skupina 09"},
+  {code:"GK-4z9X3k",coach:"Trenér GK",group:"Skupina 10"},
+  {code:"GK-7b5H8q",coach:"Trenér GK",group:"Skupina 11"},
+  {code:"GK-3y6N2w",coach:"Trenér GK",group:"Skupina 12"},
+  {code:"GK-9f4C7z",coach:"Trenér GK",group:"Skupina 13"},
+  {code:"GK-6j8M5x",coach:"Trenér GK",group:"Skupina 14"},
+  {code:"GK-2h7V4r",coach:"Trenér GK",group:"Skupina 15"},
+  {code:"GK-5c9B6t",coach:"Trenér GK",group:"Skupina 16"},
+  {code:"GK-8d3K9p",coach:"Trenér GK",group:"Skupina 17"},
+  {code:"GK-4q6G2n",coach:"Trenér GK",group:"Skupina 18"},
+  {code:"GK-7s8Y5v",coach:"Trenér GK",group:"Skupina 19"},
+  {code:"GK-3x9P4m",coach:"Trenér GK",group:"Skupina 20"}
+];
+
+var D={users:[],session:null,ex:[],trainings:[],group:null};
+try{var s0=localStorage.getItem("gk-demo2");if(s0){var p0=JSON.parse(s0);D.users=p0.users||[];D.session=p0.session||null;D.ex=p0.ex||[];D.trainings=p0.trainings||[];D.group=p0.group||null}}catch(e){}
+function save(){try{localStorage.setItem("gk-demo2",JSON.stringify(D))}catch(e){}}
+var st={cat:"Vše",g:0,q:"",sel:{},only:null},libRet="cmenu",xg=1,xc="",cur=0,delArm=false,xImgs=[],xVid="",arole="coach",amode="in",pf={lic:"",foot:"",photo:""};
+
+/* ---------- IndexedDB pro videa a více fotek ---------- */
+var mediaDB=null,blobCache={};
+function openMediaDB(){
+  if(mediaDB)return Promise.resolve(mediaDB);
+  return new Promise(function(resolve,reject){
+    if(!window.indexedDB){reject(new Error("no-idb"));return}
+    var req=indexedDB.open("gk-media",1);
+    req.onupgradeneeded=function(){
+      var db=req.result;
+      if(!db.objectStoreNames.contains("files"))db.createObjectStore("files");
+    };
+    req.onsuccess=function(){mediaDB=req.result;resolve(mediaDB)};
+    req.onerror=function(){reject(req.error)};
+  });
+}
+function putMedia(blob){
+  var key="m_"+Date.now()+"_"+Math.random().toString(36).slice(2,8);
+  return openMediaDB().then(function(db){
+    return new Promise(function(resolve,reject){
+      var tx=db.transaction("files","readwrite");
+      tx.objectStore("files").put(blob,key);
+      tx.oncomplete=function(){blobCache[key]=URL.createObjectURL(blob);resolve(key)};
+      tx.onerror=function(){reject(tx.error)};
+    });
+  });
+}
+function getMedia(key){
+  if(!key)return Promise.resolve("");
+  if(/^https?:\/\//i.test(key)||key.indexOf("data:")===0||key.indexOf("blob:")===0)return Promise.resolve(key);
+  if(blobCache[key])return Promise.resolve(blobCache[key]);
+  return openMediaDB().then(function(db){
+    return new Promise(function(resolve){
+      var tx=db.transaction("files","readonly");
+      var req=tx.objectStore("files").get(key);
+      req.onsuccess=function(){
+        var val=req.result;
+        if(val instanceof Blob){var u=URL.createObjectURL(val);blobCache[key]=u;resolve(u)}
+        else if(typeof val==="string"){blobCache[key]=val;resolve(val)}
+        else resolve("");
+      };
+      req.onerror=function(){resolve("")};
+    });
+  }).catch(function(){return ""});
+}
+function delMedia(key){
+  if(!key||!/^m_/.test(key))return;
+  if(blobCache[key]){URL.revokeObjectURL(blobCache[key]);delete blobCache[key]}
+  openMediaDB().then(function(db){
+    var tx=db.transaction("files","readwrite");
+    tx.objectStore("files").delete(key);
+  }).catch(function(){});
+}
+function exImgs(x){
+  if(Array.isArray(x.imgs)&&x.imgs.length)return x.imgs;
+  return x.i?[x.i]:[];
+}
+function exVid(x){
+  return x.vid||x.v||"";
+}
+
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function cv(n){return n+(n===1?" cvik":n<5?" cviky":" cviků")}
+function tn(n){return n+(n===1?" trénink":n<5?" tréninky":" tréninků")}
+function gl(g){return g>=5?"5+ GK":g+" GK"}
+function ageTxt(n){return n===1?"1 rok":(n>1&&n<5)?n+" roky":n+" let"}
+function ic(n){return '<svg class="ic"><use href="#i-'+n+'"/></svg>'}
+function tile(attrs,icon,title,small,cls){return '<button class="opt'+(cls?" "+cls:"")+'" '+attrs+'><span class="ib">'+ic(icon)+'</span><span class="tx"><b>'+title+'</b>'+(small?'<small>'+small+'</small>':'')+'</span>'+ic("chev")+'</button>'}
+function initials(n){var w=n.trim().split(/\s+/);return ((w[0]||"").charAt(0)+(w[1]||"").charAt(0)).toUpperCase()}
+function curUser(){if(!D.session)return null;return D.users.filter(function(x){return x.role===D.session.role&&x.name===D.session.name})[0]||null}
+function owner(){var u=curUser();if(!u)return null;return u.role==="coach"?u.name:(u.joined?u.joined.coach:null)}
+function EXS(){var o=owner();if(!o)return D.ex;var f=D.ex.filter(function(x){return x.o===o});return f.length?f:D.ex}
+function TRS(){var o=owner();if(!o)return D.trainings;var f=D.trainings.filter(function(x){return x.o===o});return f.length?f:D.trainings}
+function exById(id){for(var i=0;i<D.ex.length;i++){if(D.ex[i].id===id)return D.ex[i]}}
+function cats(){var a=[];EXS().forEach(function(x){if(a.indexOf(x.t)<0)a.push(x.t)});return a}
+function show(id,on){$(id).classList[on?"remove":"add"]("gone")}
+function setMode(a){var c=document.body.classList;c.remove("ro","pl","browse");a.forEach(function(k){c.add(k)})}
+function normCode(s){return String(s||"").trim().toUpperCase()}
+function findPreset(code){
+  var n=normCode(code);
+  for(var i=0;i<PRESET_CODES.length;i++){
+    if(normCode(PRESET_CODES[i].code)===n)return PRESET_CODES[i];
+  }
+  return null;
+}
+
+/* ---------- knihovna ---------- */
+function chip(k,v,label,on){return '<button class="chip" data-k="'+k+'" data-v="'+esc(v)+'" aria-pressed="'+on+'">'+esc(label)+'</button>'}
+function draw(){
+  if(st.cat!=="Vše"&&cats().indexOf(st.cat)<0)st.cat="Vše";
+  var h=chip("cat","Vše","Vše",st.cat==="Vše");
+  cats().forEach(function(c){h+=chip("cat",c,c,st.cat===c)});
+  $("f-cat").innerHTML=h;
+  h=chip("g","0","Všechny",st.g===0);
+  [1,2,3,4,5].forEach(function(n){h+=chip("g",String(n),n>=5?"5+":String(n),st.g===n)});
+  $("f-g").innerHTML=h;
+  var r=EXS().filter(function(x){
+    return (!st.only||st.only.indexOf(x.id)>-1)&&(st.cat==="Vše"||x.t===st.cat)&&(!st.g||(st.g>=5?x.g>=5:x.g===st.g))&&x.n.toLowerCase().indexOf(st.q)>-1});
+  h="";
+  var pendingThumbs=[];
+  r.forEach(function(x){
+    var on=!!st.sel[x.id];
+    var imgs=exImgs(x), vid=exVid(x);
+    var thId="th_"+x.id;
+    var thInner=esc(x.t.charAt(0).toUpperCase());
+    if(imgs.length){
+      var cached=blobCache[imgs[0]]||(/^https?:\/\//i.test(imgs[0])||imgs[0].indexOf("data:")===0?imgs[0]:"");
+      if(cached)thInner='<img src="'+esc(cached)+'" alt="">';
+      else pendingThumbs.push({elId:thId,key:imgs[0],fallback:esc(x.t.charAt(0).toUpperCase())});
+    }
+    h+='<li><span class="th" id="'+thId+'">'+thInner+'</span>'
+      +'<div class="body" data-id="'+x.id+'"><h2>'+esc(x.n)+'</h2><div class="pills"><span class="pill cat">'+esc(x.t)+'</span><span class="pill">'+gl(x.g)+'</span>'+(vid?'<span class="pill">video</span>':'')+(imgs.length?'<span class="pill">'+(imgs.length>1?imgs.length+"× foto":"foto")+'</span>':'')+'</div></div>'
+      +'<button class="add" data-id="'+x.id+'" aria-pressed="'+on+'" aria-label="'+(on?"Odebrat z tréninku":"Přidat do tréninku")+'">'+ic(on?"check":"plus")+'</button></li>'});
+  $("list").innerHTML=h;
+  pendingThumbs.forEach(function(pt){
+    getMedia(pt.key).then(function(url){
+      var el=$(pt.elId);
+      if(el&&url)el.innerHTML='<img src="'+esc(url)+'" alt="">';
+    });
+  });
+  $("empty").textContent=r.length?"":(EXS().length?"Žádný cvik neodpovídá filtrům. Zkus zrušit některý z nich.":"Zatím tu nejsou žádné cviky.");
+  $("count").textContent=cv(r.length);
+  var n=Object.keys(st.sel).length;
+  $("sel").textContent=n?cv(n):"Trénink je prázdný";
+  $("go").disabled=!n}
+
+function lib(mode,title,sub,ret,only,cat){
+  hideAll();setMode(mode);
+  st.only=only||null;st.cat=cat||"Vše";st.g=0;st.q="";st.sel={};libRet=ret;
+  $("q").value="";$("ttl").textContent=title;$("sub").textContent=sub;
+  draw();window.scrollTo(0,0)}
+
+document.addEventListener("click",function(e){
+  var c=e.target.closest(".chip");
+  if(c&&c.dataset.k){var k=c.dataset.k;st[k]=(k==="g")?+c.dataset.v:c.dataset.v;draw();return}
+  var a=e.target.closest(".add");
+  if(a){var id=+a.dataset.id;if(st.sel[id])delete st.sel[id];else st.sel[id]=1;draw();return}
+  var b=e.target.closest("li .body");
+  if(b)openD(+b.dataset.id)});
+$("q").addEventListener("input",function(e){st.q=e.target.value.toLowerCase();draw()});
+
+/* ---------- detail cviku ---------- */
+function openD(id){cur=id;delArm=false;showD();$("sheet").classList.add("open");window.scrollTo(0,0)}
+function showD(){
+  var x=exById(cur);if(!x)return;
+  $("d-name").textContent=x.n;
+  $("d-pills").innerHTML='<span class="pill cat">'+esc(x.t)+'</span><span class="pill">'+gl(x.g)+'</span>';
+  $("d-src").innerHTML=/^https?:\/\//i.test(x.s)?'<a href="'+esc(x.s)+'" target="_blank" rel="noopener">'+esc(x.s)+'</a>':esc(x.s);
+  var imgs=exImgs(x), vid=exVid(x);
+  $("d-media").innerHTML="";
+  if(vid){
+    getMedia(vid).then(function(url){
+      if(!url||cur!==x.id)return;
+      var box=document.createElement("div");
+      if(/^https?:\/\//i.test(url)&&!url.match(/\.(mp4|webm|ogg|mov)(\?|$)/i)){
+        box.innerHTML='<div class="act"><a class="btn main" href="'+esc(url)+'" target="_blank" rel="noopener">'+ic("link")+'Otevřít video</a></div>';
+      }else{
+        box.innerHTML='<video src="'+esc(url)+'" controls playsinline></video>';
+      }
+      $("d-media").appendChild(box);
+    });
+  }
+  imgs.forEach(function(key,idx){
+    getMedia(key).then(function(url){
+      if(!url||cur!==x.id)return;
+      var img=document.createElement("img");
+      img.src=url;
+      img.alt="Obrázek ke cviku "+(idx+1);
+      $("d-media").appendChild(img);
+    });
+  });
+  $("d-add").textContent=st.sel[cur]?"Odebrat z tréninku":"Přidat do tréninku";
+  $("d-del").textContent=delArm?"Opravdu smazat?":"Smazat cvik"}
+$("d-add").onclick=function(){if(st.sel[cur])delete st.sel[cur];else st.sel[cur]=1;draw();showD()};
+$("d-del").onclick=function(){
+  if(!delArm){delArm=true;showD();return}
+  var target=exById(cur);
+  if(target){
+    exImgs(target).forEach(delMedia);
+    delMedia(exVid(target));
+  }
+  D.ex=D.ex.filter(function(x){return x.id!==cur});
+  D.trainings.forEach(function(t){t.ids=t.ids.filter(function(i){return i!==cur})});
+  delete st.sel[cur];save();$("sheet").classList.remove("open");draw()};
+
+/* ---------- navigace ---------- */
+var OV=["role","login","cmenu","prof","xform","tform","tlist","group","pmenu","join","ptrain"];
+var PAR={role:"splash",login:"role",cmenu:"splash",xform:"cmenu",tform:"lib",tlist:"cmenu",group:"cmenu",pmenu:"splash",join:"pmenu",ptrain:"pmenu"};
+function hideAll(){OV.forEach(function(i){show(i,false)});$("sheet").classList.remove("open")}
+function nav(v){hideAll();
+  if(v==="splash")show("splash",true);
+  else if(v==="role")show("role",true);
+  else if(v==="cmenu")openCMenu();
+  else if(v==="prof")openProf();
+  else if(v==="xform")openX();
+  else if(v==="tlist")openTList();
+  else if(v==="group")openGroup();
+  else if(v==="pmenu")openMenu();
+  else if(v==="ptrain")openPTrain()}
+function curView(){
+  if(!$("splash").classList.contains("gone"))return "splash";
+  for(var i=0;i<OV.length;i++){if(!$(OV[i]).classList.contains("gone"))return OV[i]}
+  return $("sheet").classList.contains("open")?"detail":"lib"}
+function goBack(){var v=curView();
+  if(v==="detail"){$("sheet").classList.remove("open");return}
+  var t=v==="lib"?libRet:v==="prof"?(curUser()&&curUser().role==="coach"?"cmenu":"pmenu"):PAR[v];
+  nav(t)}
+function updCorner(){$("corner").style.display=curView()==="splash"?"none":"flex"}
+$("corner").onclick=goBack;
+new MutationObserver(updCorner).observe(document.body,{attributes:true,subtree:true,attributeFilter:["class"]});
+
+$("start").onclick=function(){show("splash",false);if(curUser())enter();else show("role",true)};
+$("role").addEventListener("click",function(e){var o=e.target.closest(".opt");if(!o)return;
+  show("role",false);arole=o.dataset.role;amode="in";openAuth()});
+
+/* ---------- účty ---------- */
+function hash(pw,salt){
+  var t=salt+":"+pw;
+  if(window.crypto&&crypto.subtle&&window.TextEncoder){
+    return crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)).then(function(d){
+      return Array.from(new Uint8Array(d)).map(function(x){return ("0"+x.toString(16)).slice(-2)}).join("");
+    });
+  }
+  var h=2166136261;
+  for(var i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}
+  return Promise.resolve((h>>>0).toString(16));
+}
+function openAuth(){
+  $("a-h").textContent=(arole==="coach"?"Trenér":"Hráč")+" – účet";
+  $("a-tabs").innerHTML='<button type="button" data-m="in" aria-pressed="'+(amode==="in")+'">Přihlásit</button><button type="button" data-m="up" aria-pressed="'+(amode==="up")+'">Registrace</button>';
+  $("u-go").textContent=amode==="in"?"Přihlásit":"Vytvořit účet";
+  $("u-err").textContent="";
+  show("login",true);
+}
+$("a-tabs").addEventListener("click",function(e){
+  var b=e.target.closest("button");if(!b)return;
+  amode=b.dataset.m;openAuth();
+});
+$("u-go").onclick=function(){
+  var name=$("u-name").value.trim(), pass=$("u-pass").value;
+  if(!name||!pass){$("u-err").textContent="Vyplň jméno i heslo.";return}
+  var existing=D.users.filter(function(u){return u.role===arole&&u.name.toLowerCase()===name.toLowerCase()})[0];
+  if(amode==="up"){
+    if(existing){$("u-err").textContent="Účet s tímto jménem už existuje.";return}
+    var salt=Math.random().toString(36).slice(2,10);
+    hash(pass,salt).then(function(pwHash){
+      var u={name:name,role:arole,salt:salt,pw:pwHash,profile:{}};
+      D.users.push(u);
+      D.session={role:arole,name:u.name};
+      save();enter();
+    });
+  }else{
+    if(!existing){$("u-err").textContent="Účet nenalezen. Zkus registraci.";return}
+    hash(pass,existing.salt).then(function(pwHash){
+      if(pwHash!==existing.pw){$("u-err").textContent="Nesprávné heslo.";return}
+      D.session={role:arole,name:existing.name};
+      save();enter();
+    });
+  }
+};
+function enter(){
+  var u=curUser();if(!u){show("role",true);return}
+  if(u.role==="coach")openCMenu();
+  else openMenu();
+}
+function logout(){
+  D.session=null;save();hideAll();setMode([]);show("role",true);
+}
+
+/* ---------- profil ---------- */
+function openProf(){
+  var u=curUser();if(!u)return;
+  var p=u.profile||{};
+  pf={lic:p.lic||"",foot:p.foot||"",photo:p.photo||""};
+  $("pf-name").textContent=u.name;
+  $("pf-role").textContent=u.role==="coach"?"Trenér":"Hráč";
+  $("pf-club").value=p.club||"";
+  $("pf-age").value=p.age||"";
+  $("pf-h").value=p.h||"";
+  $("pf-w").value=p.w||"";
+  $("pf-err").textContent="";$("pf-ok").textContent="";
+  show("pf-coach",u.role==="coach");
+  show("pf-player",u.role==="player");
+  $("pf-lic-c").value=LIC.indexOf(pf.lic)<0?pf.lic:"";
+  renderProfChips();renderAv();
+  hideAll();show("prof",true);
+}
+function renderAv(){
+  var u=curUser();if(!u)return;
+  if(pf.photo){$("pf-av").innerHTML='<img src="'+esc(pf.photo)+'" alt="">'}
+  else{$("pf-av").textContent=initials(u.name)}
+}
+function renderProfChips(){
+  $("pf-lic").innerHTML=LIC.map(function(l){
+    return '<button type="button" class="chip" data-lic="'+esc(l)+'" aria-pressed="'+(pf.lic===l)+'">'+esc(l)+'</button>';
+  }).join("");
+  $("pf-foot").innerHTML=Object.keys(FOOT).map(function(f){
+    return '<button type="button" class="chip" data-foot="'+esc(f)+'" aria-pressed="'+(pf.foot===f)+'">'+esc(f)+'</button>';
+  }).join("");
+}
+$("pf-lic").addEventListener("click",function(e){
+  var b=e.target.closest(".chip");if(!b)return;
+  pf.lic=b.dataset.lic;$("pf-lic-c").value="";renderProfChips();
+});
+$("pf-lic-c").addEventListener("input",function(e){
+  pf.lic=e.target.value.trim();renderProfChips();
+});
+$("pf-foot").addEventListener("click",function(e){
+  var b=e.target.closest(".chip");if(!b)return;
+  pf.foot=b.dataset.foot;renderProfChips();
+});
+$("pf-photo").onclick=function(){$("pf-file").click()};
+$("pf-file").addEventListener("change",function(e){
+  var file=e.target.files&&e.target.files[0];if(!file)return;
+  var r=new FileReader();
+  r.onload=function(){pf.photo=r.result;renderAv()};
+  r.readAsDataURL(file);
+});
+$("pf-save").onclick=function(){
+  var u=curUser();if(!u)return;
+  u.profile={
+    club:$("pf-club").value.trim(),
+    age:$("pf-age").value.trim(),
+    lic:pf.lic,
+    h:$("pf-h").value.trim(),
+    w:$("pf-w").value.trim(),
+    foot:pf.foot,
+    photo:pf.photo
+  };
+  save();$("pf-ok").textContent="Profil uložen.";
+};
+
+/* ---------- trenér ---------- */
+function profCardHtml(u,sub){
+  var p=u.profile||{};
+  var avHtml=p.photo?'<img src="'+esc(p.photo)+'" alt="">':esc(initials(u.name));
+  var info=[p.club,p.age?ageTxt(+p.age):""].filter(Boolean).join(" · ");
+  return '<button class="pcard" id="open-prof"><span class="av">'+avHtml+'</span><span class="tx"><b>'+esc(u.name)+'</b>'+(info?'<small>'+esc(info)+'</small>':'')+(sub?'<small class="st">'+esc(sub)+'</small>':'')+'</span>'+ic("chev")+'</button>';
+}
+function openCMenu(){
+  var u=curUser();if(!u)return;
+  var grp=D.group&&D.group.coach===u.name?D.group:null;
+  var gTxt=grp?(grp.name+" · kód "+grp.code):"20 přednastavených kódů aktivních";
+  $("c-body").innerHTML=
+    profCardHtml(u,gTxt)+
+    tile('id="m-lib"',"book","Knihovna cviků",cv(EXS().length)+" · prohlížení a mazání")+
+    tile('id="m-new"',"plus","Nový cvik","Přidat cvik s fotkami nebo videem")+
+    tile('id="m-plan"',"clip","Složit trénink","Vybrat cviky do nového tréninku")+
+    tile('id="m-tr"',"cal","Moje tréninky",tn(TRS().length))+
+    tile('id="m-grp"',"users","Moje skupina a kódy",gTxt)+
+    tile('id="m-out"',"out","Odhlásit se","","out");
+  hideAll();setMode([]);show("cmenu",true);
+  $("open-prof").onclick=openProf;
+  $("m-lib").onclick=function(){lib(["browse"],"Knihovna cviků",cv(EXS().length),"cmenu")};
+  $("m-new").onclick=openX;
+  $("m-plan").onclick=function(){lib([],"Složit trénink","Vyber cviky a ulož trénink","cmenu")};
+  $("m-tr").onclick=openTList;
+  $("m-grp").onclick=openGroup;
+  $("m-out").onclick=logout;
+}
+
+function openX(){
+  xg=1;xc="";xImgs=[];xVid="";
+  $("x-name").value="";$("x-src").value="";$("x-cust").value="";
+  $("x-err").textContent="";$("x-ok").textContent="";
+  $("x-vprev").src="";show("x-vprev",false);show("x-vrm",false);
+  $("x-thumbs").innerHTML="";show("x-thumbs",false);show("x-rm",false);
+  renderXChips();hideAll();show("xform",true);
+}
+function renderXChips(){
+  $("x-g").innerHTML=[1,2,3,4,5].map(function(n){
+    return '<button type="button" class="chip" data-xg="'+n+'" aria-pressed="'+(xg===n)+'">'+(n>=5?"5+":n)+'</button>';
+  }).join("");
+  $("x-c").innerHTML=CATS.map(function(c){
+    return '<button type="button" class="chip" data-xc="'+esc(c)+'" aria-pressed="'+(xc===c)+'">'+esc(c)+'</button>';
+  }).join("");
+}
+$("x-g").addEventListener("click",function(e){var b=e.target.closest(".chip");if(!b)return;xg=+b.dataset.xg;renderXChips()});
+$("x-c").addEventListener("click",function(e){var b=e.target.closest(".chip");if(!b)return;xc=b.dataset.xc;$("x-cust").value="";renderXChips()});
+$("x-cust").addEventListener("input",function(e){xc=e.target.value.trim();renderXChips()});
+
+$("x-vpick").onclick=function(){$("x-vfile").click()};
+$("x-vfile").addEventListener("change",function(e){
+  var f=e.target.files&&e.target.files[0];if(!f)return;
+  putMedia(f).then(function(key){
+    xVid=key;
+    return getMedia(key);
+  }).then(function(url){
+    $("x-vprev").src=url;show("x-vprev",true);show("x-vrm",true);
+  });
+});
+$("x-vrm").onclick=function(){
+  delMedia(xVid);xVid="";$("x-vfile").value="";$("x-vprev").src="";show("x-vprev",false);show("x-vrm",false);
+};
+
+$("x-pick").onclick=function(){$("x-file").click()};
+$("x-file").addEventListener("change",function(e){
+  var files=Array.from(e.target.files||[]);if(!files.length)return;
+  Promise.all(files.map(putMedia)).then(function(keys){
+    xImgs=xImgs.concat(keys);renderXThumbs();
+  });
+});
+function renderXThumbs(){
+  if(!xImgs.length){$("x-thumbs").innerHTML="";show("x-thumbs",false);show("x-rm",false);return}
+  show("x-thumbs",true);show("x-rm",true);
+  $("x-thumbs").innerHTML=xImgs.map(function(k,idx){
+    return '<div class="th-item" id="xt_'+idx+'"><button type="button" class="th-rm" data-rm="'+idx+'" aria-label="Odebrat obrázek">×</button></div>';
+  }).join("");
+  xImgs.forEach(function(k,idx){
+    getMedia(k).then(function(url){
+      var box=$("xt_"+idx);
+      if(box&&url){
+        var img=document.createElement("img");img.src=url;img.alt="";
+        box.insertBefore(img,box.firstChild);
+      }
+    });
+  });
+}
+$("x-thumbs").addEventListener("click",function(e){
+  var b=e.target.closest(".th-rm");if(!b)return;
+  var idx=+b.dataset.rm;
+  delMedia(xImgs[idx]);xImgs.splice(idx,1);renderXThumbs();
+});
+$("x-rm").onclick=function(){
+  xImgs.forEach(delMedia);xImgs=[];$("x-file").value="";renderXThumbs();
+};
+
+$("x-save").onclick=function(){
+  var u=curUser();if(!u)return;
+  var n=$("x-name").value.trim();
+  var cat=($("x-cust").value.trim()||xc||"Chytání");
+  if(!n){$("x-err").textContent="Vyplň název cviku.";return}
+  var item={
+    id:Date.now(),
+    o:u.name,
+    n:n,
+    t:cat,
+    g:xg,
+    s:$("x-src").value.trim()||"vlastní",
+    imgs:xImgs.slice(),
+    vid:xVid
+  };
+  D.ex.unshift(item);save();
+  $("x-err").textContent="";$("x-ok").textContent="Cvik uložen.";
+  setTimeout(openCMenu,450);
+};
+
+$("go").onclick=function(){
+  var ids=Object.keys(st.sel).map(function(k){return +k});
+  if(!ids.length)return;
+  $("t-sum").textContent="Vybráno: "+cv(ids.length);
+  $("t-name").value="";$("t-err").textContent="";
+  hideAll();show("tform",true);
+};
+$("t-save").onclick=function(){
+  var u=curUser();if(!u)return;
+  var name=$("t-name").value.trim();
+  if(!name){$("t-err").textContent="Zadej název tréninku.";return}
+  var ids=Object.keys(st.sel).map(function(k){return +k});
+  D.trainings.unshift({id:Date.now(),o:u.name,name:name,ids:ids});
+  save();openCMenu();
+};
+
+function openTList(){
+  var trs=TRS();
+  $("tl-items").innerHTML=trs.length?trs.map(function(t){
+    return tile('data-tid="'+t.id+'"',"cal",esc(t.name),cv(t.ids.length));
+  }).join(""): '<div class="empty">Zatím nemáš uložený žádný trénink.</div>';
+  hideAll();show("tlist",true);
+}
+$("tl-items").addEventListener("click",function(e){
+  var o=e.target.closest(".opt");if(!o)return;
+  var t=TRS().filter(function(x){return String(x.id)===o.dataset.tid})[0];
+  if(t)lib(["ro","pl"],t.name,cv(t.ids.length),"tlist",t.ids);
+});
+
+var groupBound=false;
+function openGroup(){
+  var u=curUser();if(!u)return;
+  var g=D.group&&D.group.coach===u.name?D.group:null;
+  var presetHtml='<div class="fl">20 přednastavených kódů (GK-7x9M2p až GK-3x9P4m)</div><div class="chips wrapc">'+
+    PRESET_CODES.map(function(p){
+      return '<button type="button" class="chip" data-pcode="'+p.code+'">'+p.code+'</button>';
+    }).join("")+'</div>';
+  $("g-body").innerHTML=
+    (g?('<div class="gn">'+esc(g.name)+'</div><div class="codebox">'+esc(g.code)+'</div><div class="note">Aktivní kód skupiny na tomto zařízení.</div>'):'<div class="lead">Zatím nemáš vybraný aktivní kód skupiny. Vyber z přednastavených kódů nebo vytvoř vlastní.</div>')+
+    presetHtml+
+    '<label class="fl" for="g-name">Název skupiny</label>'+
+    '<input class="in" id="g-name" value="'+(g?esc(g.name):"Brankáři")+'" placeholder="Např. U19 Brankáři">'+
+    '<label class="fl" for="g-code">Kód skupiny</label>'+
+    '<input class="in" id="g-code" value="'+(g?esc(g.code):"GK-7x9M2p")+'" autocapitalize="characters" placeholder="Např. GK-7x9M2p">'+
+    '<button class="pri" id="g-save">Uložit skupinu</button>';
+  hideAll();show("group",true);
+  if(!groupBound){
+    groupBound=true;
+    $("g-body").addEventListener("click",function(e){
+      var b=e.target.closest("[data-pcode]");
+      if(b&&$("g-code"))$("g-code").value=b.dataset.pcode;
+      if(e.target&&e.target.id==="g-save"){
+        var me=curUser();if(!me)return;
+        var nm=($("g-name").value.trim()||"Brankáři");
+        var cd=normCode($("g-code").value)||"GK-7X9M2P";
+        D.group={coach:me.name,name:nm,code:cd};
+        save();openGroup();
+      }
+    });
+  }
+}
+
+/* ---------- hráč ---------- */
+function openMenu(){
+  var u=curUser();if(!u)return;
+  var j=u.joined;
+  $("p-opts").innerHTML=
+    profCardHtml(u,j?(j.group+" · kód "+j.code+" · "+j.coach):"Nepřipojen ke skupině")+
+    tile('id="p-join"',"users",j?"Změnit skupinu nebo kód":"Připojit se ke skupině",j?(j.group+" ("+j.code+")"):"Přednastavené kódy nebo kód trenéra")+
+    tile('id="p-tr"',"cal","Tréninky",tn(TRS().length))+
+    tile('id="p-cat"',"book","Cviky podle kategorie","Filtrovat podle zaměření")+
+    tile('id="p-out"',"out","Odhlásit se","","out");
+  hideAll();setMode([]);show("pmenu",true);
+  $("open-prof").onclick=openProf;
+  $("p-join").onclick=openJoin;
+  $("p-tr").onclick=openPTrain;
+  $("p-cat").onclick=function(){lib(["ro"],"Cviky podle kategorie",owner()||"Všechny cviky","pmenu")};
+  $("p-out").onclick=logout;
+}
+function openJoin(){
+  var u=curUser();if(!u)return;
+  $("j-code").value=u.joined?u.joined.code:"";
+  $("j-err").textContent="";
+  hideAll();show("join",true);
+}
+$("j-go").onclick=function(){
+  var u=curUser();if(!u)return;
+  var code=normCode($("j-code").value);
+  if(!code){$("j-err").textContent="Zadej kód skupiny.";return}
+  var preset=findPreset(code);
+  if(preset){
+    u.joined={code:preset.code,group:preset.group,coach:preset.coach};
+    save();openMenu();return;
+  }
+  if(D.group&&normCode(D.group.code)===code){
+    u.joined={code:D.group.code,group:D.group.name,coach:D.group.coach};
+    save();openMenu();return;
+  }
+  $("j-err").textContent="Kód nenalezen, zkontroluj u trenéra.";
+};
+function openPTrain(){
+  var trs=TRS();
+  $("pt-h").textContent="Tréninky";
+  $("pt-items").innerHTML=trs.length?trs.map(function(t){
+    return tile('data-tid="'+t.id+'"',"cal",esc(t.name),cv(t.ids.length));
+  }).join(""): '<div class="empty">Zatím nejsou k dispozici žádné tréninky.</div>';
+  hideAll();show("ptrain",true);
+}
+$("pt-items").addEventListener("click",function(e){
+  var o=e.target.closest(".opt");if(!o)return;
+  var t=TRS().filter(function(x){return String(x.id)===o.dataset.tid})[0];
+  if(t)lib(["ro","pl"],t.name,cv(t.ids.length),"ptrain",t.ids);
+});
+
+/* ---------- start ---------- */
+draw();updCorner();
+</script>
+</body>
+</html>
