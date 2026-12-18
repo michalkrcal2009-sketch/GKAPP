@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <title>GK Training</title>
-<meta name="claude:search" content="Tmavá mobilní aplikace GK Training pro trenéry brankářů a brankáře ve fotbale. Trenér a hráč mají účet a profil (klub, věk, licence, výška, váha, noha, fotka). Trenér přidává cviky s videem nebo obrázkem, skládá tréninky a vytváří skupinu s kódem. Hráč se připojí kódem a filtruje cviky podle kategorie. Profesionální sportovní vzhled s neonovým akcentem.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0f14">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -22,7 +21,6 @@ h1,h2,h3{font-family:var(--hd);margin:0}
 .ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .gone{display:none!important}
 
-/* knihovna */
 header{padding:70px 20px 6px}
 header h1{font-size:38px;line-height:1;font-weight:700}
 .sub{color:var(--mute);font-size:15px;margin-top:4px}
@@ -59,7 +57,6 @@ body.pl .search,body.pl .group{display:none}
 #d-del{display:none}
 body.browse #d-del{display:flex}
 
-/* detail cviku */
 .sheet{position:fixed;inset:0;z-index:20;overflow-y:auto;max-width:480px;margin-inline:auto;background:var(--glow),var(--bg);padding:calc(70px + env(safe-area-inset-top,0px)) 20px 28px;display:none}
 .sheet.open{display:block}
 .sheet h2{font-size:38px;line-height:1.05;font-weight:700;margin-bottom:10px}
@@ -73,7 +70,6 @@ body.browse #d-del{display:flex}
 .btn.main{background:var(--neon);color:var(--on-neon)}
 .btn.warn{border-color:var(--hot);color:var(--hot)}
 
-/* obrazovky */
 .splash{position:fixed;inset:0;z-index:30;background:var(--glow),var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:env(safe-area-inset-top,0px) 24px env(safe-area-inset-bottom,0px);overflow-y:auto}
 .splash>*{position:relative}
 .brandbg:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(39,240,200,.045) 0 56px,transparent 56px 112px);pointer-events:none}
@@ -108,7 +104,6 @@ body.browse #d-del{display:flex}
 .codebox{text-align:center;font-family:var(--hd);font-size:52px;font-weight:800;letter-spacing:3px;color:var(--neon);background:var(--s1);border:1.5px dashed rgba(39,240,200,.6);border-radius:18px;padding:12px}
 .gn{font-family:var(--hd);font-size:30px;font-weight:700}
 
-/* menu */
 .opt{display:flex;align-items:center;gap:14px;width:100%;background:var(--s1);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:12px 14px;text-align:left;cursor:pointer;min-height:68px;transition:border-color .15s}
 .opt:hover{border-color:rgba(39,240,200,.5)}
 .opt .ib{flex:none;width:44px;height:44px;border-radius:12px;background:rgba(39,240,200,.1);color:var(--neon);display:flex;align-items:center;justify-content:center}
@@ -174,7 +169,7 @@ body.browse #d-del{display:flex}
   <input class="in" id="u-pass" type="password" autocomplete="current-password" placeholder="Heslo" aria-label="Heslo">
   <div class="err" id="u-err" role="alert"></div>
   <button class="pri" id="u-go">Přihlásit</button>
-  <div class="note">Ukázka: účty a hesla se ukládají jen v tomto prohlížeči.</div>
+  <div class="note" id="u-note"></div>
 </div>
 
 <div class="splash scr gone" id="cmenu">
@@ -269,11 +264,11 @@ body.browse #d-del{display:flex}
 
 <div class="splash scr gone" id="join">
   <h2>Připojit se ke skupině</h2>
-  <div class="lead">Zadej kód, který ti dal trenér (např. GK-7x9M2p).</div>
-  <input class="in" id="j-code" placeholder="Např. GK-7x9M2p" autocapitalize="characters" aria-label="Kód skupiny">
+  <div class="lead">Zadej kód skupiny (1–10 zařízení sdílí data přes databázi).</div>
+  <input class="in" id="j-code" placeholder="Např. GK-7X9M2P" autocapitalize="characters" aria-label="Kód skupiny">
   <div class="err" id="j-err" role="alert"></div>
   <button class="pri" id="j-go">Připojit</button>
-  <div class="note">Přednastavené kódy GK-7x9M2p až GK-3x9P4m fungují na všech zařízeních.</div>
+  <div class="note" id="j-note"></div>
 </div>
 
 <div class="splash scr gone" id="ptrain">
@@ -309,41 +304,80 @@ body.browse #d-del{display:flex}
 </div>
 
 <script>
+var DB_URL = "https://gkapp-5bd48-default-rtdb.europe-west1.firebasedatabase.app";
+
 function $(id){return document.getElementById(id)}
 var CATS=["Chytání","Reakce","Nohy","Centry","1 na 1"];
 var LIC=["Bez licence","UEFA C","UEFA B","UEFA A","UEFA Pro","UEFA GK B","UEFA GK A"];
 var FOOT={"Pravá":"pravá noha","Levá":"levá noha","Obě":"obě nohy"};
+var MAX_DEVICES = 10;
 
-/* 20 složitějších přednastavených kódů dostupných napříč zařízeními */
-var PRESET_CODES=[
-  {code:"GK-7x9M2p",coach:"Trenér GK",group:"Skupina 01"},
-  {code:"GK-4r8Q5n",coach:"Trenér GK",group:"Skupina 02"},
-  {code:"GK-9t2W7v",coach:"Trenér GK",group:"Skupina 03"},
-  {code:"GK-3k6Z8b",coach:"Trenér GK",group:"Skupina 04"},
-  {code:"GK-6m9D4y",coach:"Trenér GK",group:"Skupina 05"},
-  {code:"GK-8v3F7h",coach:"Trenér GK",group:"Skupina 06"},
-  {code:"GK-2p7L9c",coach:"Trenér GK",group:"Skupina 07"},
-  {code:"GK-5n4R6j",coach:"Trenér GK",group:"Skupina 08"},
-  {code:"GK-8w2T5m",coach:"Trenér GK",group:"Skupina 09"},
-  {code:"GK-4z9X3k",coach:"Trenér GK",group:"Skupina 10"},
-  {code:"GK-7b5H8q",coach:"Trenér GK",group:"Skupina 11"},
-  {code:"GK-3y6N2w",coach:"Trenér GK",group:"Skupina 12"},
-  {code:"GK-9f4C7z",coach:"Trenér GK",group:"Skupina 13"},
-  {code:"GK-6j8M5x",coach:"Trenér GK",group:"Skupina 14"},
-  {code:"GK-2h7V4r",coach:"Trenér GK",group:"Skupina 15"},
-  {code:"GK-5c9B6t",coach:"Trenér GK",group:"Skupina 16"},
-  {code:"GK-8d3K9p",coach:"Trenér GK",group:"Skupina 17"},
-  {code:"GK-4q6G2n",coach:"Trenér GK",group:"Skupina 18"},
-  {code:"GK-7s8Y5v",coach:"Trenér GK",group:"Skupina 19"},
-  {code:"GK-3x9P4m",coach:"Trenér GK",group:"Skupina 20"}
-];
+var D={users:[],session:null,ex:[],trainings:[],groups:{},devices:{}};
+try{var s0=localStorage.getItem("gk-sync-v1");if(s0){var p0=JSON.parse(s0);D=Object.assign(D,p0||{})}}catch(e){}
+function saveLocal(){try{localStorage.setItem("gk-sync-v1",JSON.stringify(D))}catch(e){}}
 
-var D={users:[],session:null,ex:[],trainings:[],group:null};
-try{var s0=localStorage.getItem("gk-demo2");if(s0){var p0=JSON.parse(s0);D.users=p0.users||[];D.session=p0.session||null;D.ex=p0.ex||[];D.trainings=p0.trainings||[];D.group=p0.group||null}}catch(e){}
-function save(){try{localStorage.setItem("gk-demo2",JSON.stringify(D))}catch(e){}}
+var deviceId = "";
+try{
+  deviceId = localStorage.getItem("gk-dev-id") || "";
+  if(!deviceId){
+    deviceId = "dev_" + Math.random().toString(36).slice(2,10);
+    localStorage.setItem("gk-dev-id", deviceId);
+  }
+}catch(e){deviceId="dev_local"}
+
+function cloudEnabled(){return /^https?:\/\/.+/i.test(DB_URL.trim())}
+function dbEndpoint(path){return DB_URL.trim().replace(/\/+$/,"") + "/" + path.replace(/^\/+/,"") + ".json"}
+
+function pullCloud(){
+  saveLocal();
+  if(!cloudEnabled())return Promise.resolve(D);
+  return fetch(dbEndpoint("gkapp"))
+    .then(function(r){return r.ok ? r.json() : null})
+    .then(function(remote){
+      if(remote && typeof remote === "object"){
+        if(Array.isArray(remote.users))D.users=remote.users;
+        if(Array.isArray(remote.ex))D.ex=remote.ex;
+        if(Array.isArray(remote.trainings))D.trainings=remote.trainings;
+        if(remote.groups && typeof remote.groups==="object")D.groups=remote.groups;
+        if(remote.devices && typeof remote.devices==="object")D.devices=remote.devices;
+        saveLocal();
+      }
+      return D;
+    })
+    .catch(function(){return D});
+}
+
+function pushCloud(){
+  saveLocal();
+  if(!cloudEnabled())return Promise.resolve(false);
+  var payload={
+    users:D.users,
+    ex:D.ex,
+    trainings:D.trainings,
+    groups:D.groups,
+    devices:D.devices
+  };
+  return fetch(dbEndpoint("gkapp"),{
+    method:"PUT",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(payload)
+  }).then(function(r){return r.ok}).catch(function(){return false});
+}
+
+function registerDevice(code){
+  var k = normCode(code) || "DEFAULT";
+  if(!D.devices[k])D.devices[k]={};
+  var list = D.devices[k];
+  var activeIds = Object.keys(list);
+  if(!list[deviceId] && activeIds.length >= MAX_DEVICES){
+    return false;
+  }
+  list[deviceId] = Date.now();
+  return true;
+}
+
 var st={cat:"Vše",g:0,q:"",sel:{},only:null},libRet="cmenu",xg=1,xc="",cur=0,delArm=false,xImgs=[],xVid="",arole="coach",amode="in",pf={lic:"",foot:"",photo:""};
 
-/* ---------- IndexedDB pro videa a více fotek ---------- */
 var mediaDB=null,blobCache={};
 function openMediaDB(){
   if(mediaDB)return Promise.resolve(mediaDB);
@@ -420,15 +454,7 @@ function cats(){var a=[];EXS().forEach(function(x){if(a.indexOf(x.t)<0)a.push(x.
 function show(id,on){$(id).classList[on?"remove":"add"]("gone")}
 function setMode(a){var c=document.body.classList;c.remove("ro","pl","browse");a.forEach(function(k){c.add(k)})}
 function normCode(s){return String(s||"").trim().toUpperCase()}
-function findPreset(code){
-  var n=normCode(code);
-  for(var i=0;i<PRESET_CODES.length;i++){
-    if(normCode(PRESET_CODES[i].code)===n)return PRESET_CODES[i];
-  }
-  return null;
-}
 
-/* ---------- knihovna ---------- */
 function chip(k,v,label,on){return '<button class="chip" data-k="'+k+'" data-v="'+esc(v)+'" aria-pressed="'+on+'">'+esc(label)+'</button>'}
 function draw(){
   if(st.cat!=="Vše"&&cats().indexOf(st.cat)<0)st.cat="Vše";
@@ -483,7 +509,6 @@ document.addEventListener("click",function(e){
   if(b)openD(+b.dataset.id)});
 $("q").addEventListener("input",function(e){st.q=e.target.value.toLowerCase();draw()});
 
-/* ---------- detail cviku ---------- */
 function openD(id){cur=id;delArm=false;showD();$("sheet").classList.add("open");window.scrollTo(0,0)}
 function showD(){
   var x=exById(cur);if(!x)return;
@@ -525,9 +550,11 @@ $("d-del").onclick=function(){
   }
   D.ex=D.ex.filter(function(x){return x.id!==cur});
   D.trainings.forEach(function(t){t.ids=t.ids.filter(function(i){return i!==cur})});
-  delete st.sel[cur];save();$("sheet").classList.remove("open");draw()};
+  delete st.sel[cur];pushCloud().then(function(){
+    $("sheet").classList.remove("open");draw();
+  });
+};
 
-/* ---------- navigace ---------- */
 var OV=["role","login","cmenu","prof","xform","tform","tlist","group","pmenu","join","ptrain"];
 var PAR={role:"splash",login:"role",cmenu:"splash",xform:"cmenu",tform:"lib",tlist:"cmenu",group:"cmenu",pmenu:"splash",join:"pmenu",ptrain:"pmenu"};
 function hideAll(){OV.forEach(function(i){show(i,false)});$("sheet").classList.remove("open")}
@@ -553,11 +580,16 @@ function updCorner(){$("corner").style.display=curView()==="splash"?"none":"flex
 $("corner").onclick=goBack;
 new MutationObserver(updCorner).observe(document.body,{attributes:true,subtree:true,attributeFilter:["class"]});
 
-$("start").onclick=function(){show("splash",false);if(curUser())enter();else show("role",true)};
+$("start").onclick=function(){
+  show("splash",false);
+  pullCloud().then(function(){
+    if(curUser())enter();
+    else show("role",true);
+  });
+};
 $("role").addEventListener("click",function(e){var o=e.target.closest(".opt");if(!o)return;
   show("role",false);arole=o.dataset.role;amode="in";openAuth()});
 
-/* ---------- účty ---------- */
 function hash(pw,salt){
   var t=salt+":"+pw;
   if(window.crypto&&crypto.subtle&&window.TextEncoder){
@@ -573,6 +605,7 @@ function openAuth(){
   $("a-h").textContent=(arole==="coach"?"Trenér":"Hráč")+" – účet";
   $("a-tabs").innerHTML='<button type="button" data-m="in" aria-pressed="'+(amode==="in")+'">Přihlásit</button><button type="button" data-m="up" aria-pressed="'+(amode==="up")+'">Registrace</button>';
   $("u-go").textContent=amode==="in"?"Přihlásit":"Vytvořit účet";
+  $("u-note").textContent="Sdílení až pro 10 zařízení přes Firebase Realtime Database aktivní.";
   $("u-err").textContent="";
   show("login",true);
 }
@@ -583,24 +616,26 @@ $("a-tabs").addEventListener("click",function(e){
 $("u-go").onclick=function(){
   var name=$("u-name").value.trim(), pass=$("u-pass").value;
   if(!name||!pass){$("u-err").textContent="Vyplň jméno i heslo.";return}
-  var existing=D.users.filter(function(u){return u.role===arole&&u.name.toLowerCase()===name.toLowerCase()})[0];
-  if(amode==="up"){
-    if(existing){$("u-err").textContent="Účet s tímto jménem už existuje.";return}
-    var salt=Math.random().toString(36).slice(2,10);
-    hash(pass,salt).then(function(pwHash){
-      var u={name:name,role:arole,salt:salt,pw:pwHash,profile:{}};
-      D.users.push(u);
-      D.session={role:arole,name:u.name};
-      save();enter();
-    });
-  }else{
-    if(!existing){$("u-err").textContent="Účet nenalezen. Zkus registraci.";return}
-    hash(pass,existing.salt).then(function(pwHash){
-      if(pwHash!==existing.pw){$("u-err").textContent="Nesprávné heslo.";return}
-      D.session={role:arole,name:existing.name};
-      save();enter();
-    });
-  }
+  pullCloud().then(function(){
+    var existing=D.users.filter(function(u){return u.role===arole&&u.name.toLowerCase()===name.toLowerCase()})[0];
+    if(amode==="up"){
+      if(existing){$("u-err").textContent="Účet s tímto jménem už existuje.";return}
+      var salt=Math.random().toString(36).slice(2,10);
+      hash(pass,salt).then(function(pwHash){
+        var u={name:name,role:arole,salt:salt,pw:pwHash,profile:{}};
+        D.users.push(u);
+        D.session={role:arole,name:u.name};
+        pushCloud().then(enter);
+      });
+    }else{
+      if(!existing){$("u-err").textContent="Účet nenalezen. Zkus registraci.";return}
+      hash(pass,existing.salt).then(function(pwHash){
+        if(pwHash!==existing.pw){$("u-err").textContent="Nesprávné heslo.";return}
+        D.session={role:arole,name:existing.name};
+        saveLocal();enter();
+      });
+    }
+  });
 };
 function enter(){
   var u=curUser();if(!u){show("role",true);return}
@@ -608,10 +643,9 @@ function enter(){
   else openMenu();
 }
 function logout(){
-  D.session=null;save();hideAll();setMode([]);show("role",true);
+  D.session=null;saveLocal();hideAll();setMode([]);show("role",true);
 }
 
-/* ---------- profil ---------- */
 function openProf(){
   var u=curUser();if(!u)return;
   var p=u.profile||{};
@@ -671,35 +705,44 @@ $("pf-save").onclick=function(){
     foot:pf.foot,
     photo:pf.photo
   };
-  save();$("pf-ok").textContent="Profil uložen.";
+  pushCloud().then(function(){
+    $("pf-ok").textContent="Profil uložen.";
+  });
 };
 
-/* ---------- trenér ---------- */
 function profCardHtml(u,sub){
   var p=u.profile||{};
   var avHtml=p.photo?'<img src="'+esc(p.photo)+'" alt="">':esc(initials(u.name));
   var info=[p.club,p.age?ageTxt(+p.age):""].filter(Boolean).join(" · ");
   return '<button class="pcard" id="open-prof"><span class="av">'+avHtml+'</span><span class="tx"><b>'+esc(u.name)+'</b>'+(info?'<small>'+esc(info)+'</small>':'')+(sub?'<small class="st">'+esc(sub)+'</small>':'')+'</span>'+ic("chev")+'</button>';
 }
+function coachGroupObj(coachName){
+  var keys=Object.keys(D.groups||{});
+  for(var i=0;i<keys.length;i++){
+    var g=D.groups[keys[i]];
+    if(g&&g.coach===coachName)return g;
+  }
+  return null;
+}
 function openCMenu(){
   var u=curUser();if(!u)return;
-  var grp=D.group&&D.group.coach===u.name?D.group:null;
-  var gTxt=grp?(grp.name+" · kód "+grp.code):"20 přednastavených kódů aktivních";
+  var grp=coachGroupObj(u.name);
+  var gTxt=grp?(grp.name+" · kód "+grp.code):"Vytvoř kód skupiny";
   $("c-body").innerHTML=
     profCardHtml(u,gTxt)+
     tile('id="m-lib"',"book","Knihovna cviků",cv(EXS().length)+" · prohlížení a mazání")+
     tile('id="m-new"',"plus","Nový cvik","Přidat cvik s fotkami nebo videem")+
     tile('id="m-plan"',"clip","Složit trénink","Vybrat cviky do nového tréninku")+
     tile('id="m-tr"',"cal","Moje tréninky",tn(TRS().length))+
-    tile('id="m-grp"',"users","Moje skupina a kódy",gTxt)+
+    tile('id="m-grp"',"users","Moje skupina",gTxt)+
     tile('id="m-out"',"out","Odhlásit se","","out");
   hideAll();setMode([]);show("cmenu",true);
   $("open-prof").onclick=openProf;
-  $("m-lib").onclick=function(){lib(["browse"],"Knihovna cviků",cv(EXS().length),"cmenu")};
+  $("m-lib").onclick=function(){pullCloud().then(function(){lib(["browse"],"Knihovna cviků",cv(EXS().length),"cmenu")})};
   $("m-new").onclick=openX;
-  $("m-plan").onclick=function(){lib([],"Složit trénink","Vyber cviky a ulož trénink","cmenu")};
-  $("m-tr").onclick=openTList;
-  $("m-grp").onclick=openGroup;
+  $("m-plan").onclick=function(){pullCloud().then(function(){lib([],"Složit trénink","Vyber cviky a ulož trénink","cmenu")})};
+  $("m-tr").onclick=function(){pullCloud().then(openTList)};
+  $("m-grp").onclick=function(){pullCloud().then(openGroup)};
   $("m-out").onclick=logout;
 }
 
@@ -784,9 +827,11 @@ $("x-save").onclick=function(){
     imgs:xImgs.slice(),
     vid:xVid
   };
-  D.ex.unshift(item);save();
-  $("x-err").textContent="";$("x-ok").textContent="Cvik uložen.";
-  setTimeout(openCMenu,450);
+  D.ex.unshift(item);
+  pushCloud().then(function(){
+    $("x-err").textContent="";$("x-ok").textContent="Cvik uložen.";
+    setTimeout(openCMenu,450);
+  });
 };
 
 $("go").onclick=function(){
@@ -802,7 +847,7 @@ $("t-save").onclick=function(){
   if(!name){$("t-err").textContent="Zadej název tréninku.";return}
   var ids=Object.keys(st.sel).map(function(k){return +k});
   D.trainings.unshift({id:Date.now(),o:u.name,name:name,ids:ids});
-  save();openCMenu();
+  pushCloud().then(openCMenu);
 };
 
 function openTList(){
@@ -821,56 +866,54 @@ $("tl-items").addEventListener("click",function(e){
 var groupBound=false;
 function openGroup(){
   var u=curUser();if(!u)return;
-  var g=D.group&&D.group.coach===u.name?D.group:null;
-  var presetHtml='<div class="fl">20 přednastavených kódů (GK-7x9M2p až GK-3x9P4m)</div><div class="chips wrapc">'+
-    PRESET_CODES.map(function(p){
-      return '<button type="button" class="chip" data-pcode="'+p.code+'">'+p.code+'</button>';
-    }).join("")+'</div>';
+  var g=coachGroupObj(u.name);
+  var devCount = g && D.devices[normCode(g.code)] ? Object.keys(D.devices[normCode(g.code)]).length : 0;
   $("g-body").innerHTML=
-    (g?('<div class="gn">'+esc(g.name)+'</div><div class="codebox">'+esc(g.code)+'</div><div class="note">Aktivní kód skupiny na tomto zařízení.</div>'):'<div class="lead">Zatím nemáš vybraný aktivní kód skupiny. Vyber z přednastavených kódů nebo vytvoř vlastní.</div>')+
-    presetHtml+
+    (g?('<div class="gn">'+esc(g.name)+'</div><div class="codebox">'+esc(g.code)+'</div><div class="note">Připojených zařízení: '+devCount+' / '+MAX_DEVICES+'</div>'):'<div class="lead">Vytvoř název skupiny a kód pro připojení hráčů (až 10 zařízení).</div>')+
     '<label class="fl" for="g-name">Název skupiny</label>'+
     '<input class="in" id="g-name" value="'+(g?esc(g.name):"Brankáři")+'" placeholder="Např. U19 Brankáři">'+
     '<label class="fl" for="g-code">Kód skupiny</label>'+
-    '<input class="in" id="g-code" value="'+(g?esc(g.code):"GK-7x9M2p")+'" autocapitalize="characters" placeholder="Např. GK-7x9M2p">'+
+    '<input class="in" id="g-code" value="'+(g?esc(g.code):"GK-7X9M2P")+'" autocapitalize="characters" placeholder="Např. GK-7X9M2P">'+
     '<button class="pri" id="g-save">Uložit skupinu</button>';
   hideAll();show("group",true);
   if(!groupBound){
     groupBound=true;
     $("g-body").addEventListener("click",function(e){
-      var b=e.target.closest("[data-pcode]");
-      if(b&&$("g-code"))$("g-code").value=b.dataset.pcode;
-      if(e.target&&e.target.id==="g-save"){
+      if(e.target && e.target.id==="g-save"){
         var me=curUser();if(!me)return;
         var nm=($("g-name").value.trim()||"Brankáři");
         var cd=normCode($("g-code").value)||"GK-7X9M2P";
-        D.group={coach:me.name,name:nm,code:cd};
-        save();openGroup();
+        Object.keys(D.groups).forEach(function(k){
+          if(D.groups[k] && D.groups[k].coach===me.name)delete D.groups[k];
+        });
+        D.groups[cd]={coach:me.name,name:nm,code:cd};
+        registerDevice(cd);
+        pushCloud().then(openGroup);
       }
     });
   }
 }
 
-/* ---------- hráč ---------- */
 function openMenu(){
   var u=curUser();if(!u)return;
   var j=u.joined;
   $("p-opts").innerHTML=
     profCardHtml(u,j?(j.group+" · kód "+j.code+" · "+j.coach):"Nepřipojen ke skupině")+
-    tile('id="p-join"',"users",j?"Změnit skupinu nebo kód":"Připojit se ke skupině",j?(j.group+" ("+j.code+")"):"Přednastavené kódy nebo kód trenéra")+
+    tile('id="p-join"',"users",j?"Změnit skupinu nebo kód":"Připojit se ke skupině",j?(j.group+" ("+j.code+")"):"Zadej kód od trenéra")+
     tile('id="p-tr"',"cal","Tréninky",tn(TRS().length))+
     tile('id="p-cat"',"book","Cviky podle kategorie","Filtrovat podle zaměření")+
     tile('id="p-out"',"out","Odhlásit se","","out");
   hideAll();setMode([]);show("pmenu",true);
   $("open-prof").onclick=openProf;
-  $("p-join").onclick=openJoin;
-  $("p-tr").onclick=openPTrain;
-  $("p-cat").onclick=function(){lib(["ro"],"Cviky podle kategorie",owner()||"Všechny cviky","pmenu")};
+  $("p-join").onclick=function(){pullCloud().then(openJoin)};
+  $("p-tr").onclick=function(){pullCloud().then(openPTrain)};
+  $("p-cat").onclick=function(){pullCloud().then(function(){lib(["ro"],"Cviky podle kategorie",owner()||"Všechny cviky","pmenu")})};
   $("p-out").onclick=logout;
 }
 function openJoin(){
   var u=curUser();if(!u)return;
   $("j-code").value=u.joined?u.joined.code:"";
+  $("j-note").textContent="Limit skupiny: "+MAX_DEVICES+" zařízení.";
   $("j-err").textContent="";
   hideAll();show("join",true);
 }
@@ -878,16 +921,19 @@ $("j-go").onclick=function(){
   var u=curUser();if(!u)return;
   var code=normCode($("j-code").value);
   if(!code){$("j-err").textContent="Zadej kód skupiny.";return}
-  var preset=findPreset(code);
-  if(preset){
-    u.joined={code:preset.code,group:preset.group,coach:preset.coach};
-    save();openMenu();return;
-  }
-  if(D.group&&normCode(D.group.code)===code){
-    u.joined={code:D.group.code,group:D.group.name,coach:D.group.coach};
-    save();openMenu();return;
-  }
-  $("j-err").textContent="Kód nenalezen, zkontroluj u trenéra.";
+  pullCloud().then(function(){
+    var grp=D.groups[code];
+    if(!grp){
+      $("j-err").textContent="Kód nenalezen, zkontroluj u trenéra.";
+      return;
+    }
+    if(!registerDevice(code)){
+      $("j-err").textContent="Dosáhnut limit "+MAX_DEVICES+" připojených zařízení.";
+      return;
+    }
+    u.joined={code:grp.code,group:grp.name,coach:grp.coach};
+    pushCloud().then(openMenu);
+  });
 };
 function openPTrain(){
   var trs=TRS();
@@ -903,7 +949,6 @@ $("pt-items").addEventListener("click",function(e){
   if(t)lib(["ro","pl"],t.name,cv(t.ids.length),"ptrain",t.ids);
 });
 
-/* ---------- start ---------- */
 draw();updCorner();
 </script>
 </body>
