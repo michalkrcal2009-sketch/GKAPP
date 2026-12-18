@@ -117,7 +117,7 @@ body.browse #d-del{display:flex}
 .pcard .tx{flex:1;min-width:0;display:flex;flex-direction:column}
 .pcard b{font-family:var(--hd);font-size:27px;font-weight:700;line-height:1.05}
 .pcard small{color:var(--mute);font-size:14px}
-.pcard small.st{color:var(--text);opacity:.85;margin-top:2px}
+.pcard small.st{color:var(--neon);font-weight:600;margin-top:3px}
 .pcard>.ic{color:var(--mute);width:20px;height:20px}
 .av{flex:none;width:58px;height:58px;border-radius:50%;background:var(--s2);border:2px solid var(--neon);display:flex;align-items:center;justify-content:center;font-family:var(--hd);font-size:24px;font-weight:700;color:var(--neon);overflow:hidden}
 .av img{width:100%;height:100%;object-fit:cover}
@@ -218,7 +218,7 @@ body.browse #d-del{display:flex}
   <div class="chips wrapc" id="x-c"></div>
   <input class="in" id="x-cust" placeholder="Nebo napiš vlastní kategorii" aria-label="Vlastní kategorie">
 
-  <div class="fl">Video z galerie (nepovinné)</div>
+  <div class="fl">Video z galerie (nepovinné – zůstane na tomto zařízení)</div>
   <div class="row">
     <button class="chip" type="button" id="x-vpick">Vybrat video z galerie</button>
     <button class="chip gone" type="button" id="x-vrm">Odebrat video</button>
@@ -226,7 +226,7 @@ body.browse #d-del{display:flex}
   <input type="file" id="x-vfile" accept="video/*" hidden>
   <video class="prev gone" id="x-vprev" controls playsinline></video>
 
-  <div class="fl">Obrázky z galerie – můžeš přidat více fotek (nepovinné)</div>
+  <div class="fl">Obrázky z galerie – sdílí se do skupiny (nepovinné)</div>
   <div class="row">
     <button class="chip" type="button" id="x-pick">Přidat fotky z galerie</button>
     <button class="chip gone" type="button" id="x-rm">Odebrat všechny fotky</button>
@@ -265,7 +265,7 @@ body.browse #d-del{display:flex}
 <div class="splash scr gone" id="join">
   <h2>Připojit se ke skupině</h2>
   <div class="lead">Zadej kód skupiny (1–10 zařízení sdílí data přes databázi).</div>
-  <input class="in" id="j-code" placeholder="Např. GK-7X9M2P" autocapitalize="characters" aria-label="Kód skupiny">
+  <input class="in" id="j-code" placeholder="Např. GK1" autocapitalize="characters" aria-label="Kód skupiny">
   <div class="err" id="j-err" role="alert"></div>
   <button class="pri" id="j-go">Připojit</button>
   <div class="note" id="j-note"></div>
@@ -376,6 +376,34 @@ function registerDevice(code){
   return true;
 }
 
+function compressImageToDataUrl(file, maxWidth, quality){
+  maxWidth = maxWidth || 800;
+  quality = quality || 0.72;
+  return new Promise(function(resolve, reject){
+    var reader = new FileReader();
+    reader.onload = function(){
+      var img = new Image();
+      img.onload = function(){
+        var w = img.width, h = img.height;
+        if(w > maxWidth){
+          h = Math.round(h * (maxWidth / w));
+          w = maxWidth;
+        }
+        var canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        var ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
 var st={cat:"Vše",g:0,q:"",sel:{},only:null},libRet="cmenu",xg=1,xc="",cur=0,delArm=false,xImgs=[],xVid="",arole="coach",amode="in",pf={lic:"",foot:"",photo:""};
 
 var mediaDB=null,blobCache={};
@@ -476,7 +504,7 @@ function draw(){
     if(imgs.length){
       var cached=blobCache[imgs[0]]||(/^https?:\/\//i.test(imgs[0])||imgs[0].indexOf("data:")===0?imgs[0]:"");
       if(cached)thInner='<img src="'+esc(cached)+'" alt="">';
-      else pendingThumbs.push({elId:thId,key:imgs[0],fallback:esc(x.t.charAt(0).toUpperCase())});
+      else pendingThumbs.push({elId:thId,key:imgs[0]});
     }
     h+='<li><span class="th" id="'+thId+'">'+thInner+'</span>'
       +'<div class="body" data-id="'+x.id+'"><h2>'+esc(x.n)+'</h2><div class="pills"><span class="pill cat">'+esc(x.t)+'</span><span class="pill">'+gl(x.g)+'</span>'+(vid?'<span class="pill">video</span>':'')+(imgs.length?'<span class="pill">'+(imgs.length>1?imgs.length+"× foto":"foto")+'</span>':'')+'</div></div>'
@@ -690,9 +718,9 @@ $("pf-foot").addEventListener("click",function(e){
 $("pf-photo").onclick=function(){$("pf-file").click()};
 $("pf-file").addEventListener("change",function(e){
   var file=e.target.files&&e.target.files[0];if(!file)return;
-  var r=new FileReader();
-  r.onload=function(){pf.photo=r.result;renderAv()};
-  r.readAsDataURL(file);
+  compressImageToDataUrl(file, 400, 0.75).then(function(dataUrl){
+    pf.photo=dataUrl;renderAv();
+  });
 });
 $("pf-save").onclick=function(){
   var u=curUser();if(!u)return;
@@ -783,8 +811,8 @@ $("x-vrm").onclick=function(){
 $("x-pick").onclick=function(){$("x-file").click()};
 $("x-file").addEventListener("change",function(e){
   var files=Array.from(e.target.files||[]);if(!files.length)return;
-  Promise.all(files.map(putMedia)).then(function(keys){
-    xImgs=xImgs.concat(keys);renderXThumbs();
+  Promise.all(files.map(function(f){return compressImageToDataUrl(f, 800, 0.72)})).then(function(dataUrls){
+    xImgs=xImgs.concat(dataUrls);renderXThumbs();
   });
 });
 function renderXThumbs(){
@@ -873,7 +901,7 @@ function openGroup(){
     '<label class="fl" for="g-name">Název skupiny</label>'+
     '<input class="in" id="g-name" value="'+(g?esc(g.name):"Brankáři")+'" placeholder="Např. U19 Brankáři">'+
     '<label class="fl" for="g-code">Kód skupiny</label>'+
-    '<input class="in" id="g-code" value="'+(g?esc(g.code):"GK-7X9M2P")+'" autocapitalize="characters" placeholder="Např. GK-7X9M2P">'+
+    '<input class="in" id="g-code" value="'+(g?esc(g.code):"GK1")+'" autocapitalize="characters" placeholder="Např. GK1">'+
     '<button class="pri" id="g-save">Uložit skupinu</button>';
   hideAll();show("group",true);
   if(!groupBound){
@@ -882,7 +910,7 @@ function openGroup(){
       if(e.target && e.target.id==="g-save"){
         var me=curUser();if(!me)return;
         var nm=($("g-name").value.trim()||"Brankáři");
-        var cd=normCode($("g-code").value)||"GK-7X9M2P";
+        var cd=normCode($("g-code").value)||"GK1";
         Object.keys(D.groups).forEach(function(k){
           if(D.groups[k] && D.groups[k].coach===me.name)delete D.groups[k];
         });
@@ -897,9 +925,12 @@ function openGroup(){
 function openMenu(){
   var u=curUser();if(!u)return;
   var j=u.joined;
+  var statusTxt = j
+    ? ("Připojen · " + j.group + " · kód " + j.code + " · " + j.coach)
+    : "Nepřipojen ke skupině";
   $("p-opts").innerHTML=
-    profCardHtml(u,j?(j.group+" · kód "+j.code+" · "+j.coach):"Nepřipojen ke skupině")+
-    tile('id="p-join"',"users",j?"Změnit skupinu nebo kód":"Připojit se ke skupině",j?(j.group+" ("+j.code+")"):"Zadej kód od trenéra")+
+    profCardHtml(u, statusTxt)+
+    tile('id="p-join"',"users", j ? "Připojen: " + j.group : "Připojit se ke skupině", j ? ("Kód " + j.code + " · změnit skupinu") : "Zadej kód od trenéra")+
     tile('id="p-tr"',"cal","Tréninky",tn(TRS().length))+
     tile('id="p-cat"',"book","Cviky podle kategorie","Filtrovat podle zaměření")+
     tile('id="p-out"',"out","Odhlásit se","","out");
