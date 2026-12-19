@@ -92,6 +92,13 @@ body.browse #d-del{display:flex}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .err{color:var(--hot);font-size:15px;min-height:20px}
 .ok{color:var(--neon);font-size:15px;min-height:20px}
+.conn{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;border:1px solid rgba(39,240,200,.4);background:rgba(39,240,200,.09)}
+.conn .dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--neon);box-shadow:0 0 0 4px rgba(39,240,200,.2)}
+.conn b{font-family:var(--hd);font-size:24px;font-weight:700;color:var(--neon);line-height:1}
+.conn .t{color:var(--mute);font-size:14px;min-width:0}
+.conn.off{border-color:var(--line);background:var(--s1)}
+.conn.off .dot{background:var(--mute);box-shadow:none}
+.conn.off b{color:var(--mute)}
 .prev{width:100%;border-radius:12px;border:1px solid var(--line);display:block;background:#000}
 .thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .th-item{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);aspect-ratio:4/3;background:var(--s1)}
@@ -128,6 +135,7 @@ body.browse #d-del{display:flex}
 .pcol small{color:var(--mute);font-size:14px;margin-top:-4px}
 
 #corner{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:14px;z-index:60;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(17,26,35,.9);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.net{position:fixed;top:calc(env(safe-area-inset-top,0px) + 18px);right:14px;z-index:60;background:rgba(255,84,112,.14);border:1px solid rgba(255,84,112,.5);color:var(--hot);font-size:12.5px;font-weight:600;border-radius:999px;padding:5px 11px}
 </style>
 </head>
 <body>
@@ -147,6 +155,7 @@ body.browse #d-del{display:flex}
 </defs></svg>
 
 <button id="corner" aria-label="Zpět" style="display:none"><svg class="ic"><use href="#i-back"/></svg></button>
+<div class="net gone" id="net" role="status">Offline · zobrazuji uložená data</div>
 
 <div class="splash brandbg" id="splash">
   <div class="logo"><svg viewBox="0 0 48 38" width="54" height="42" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 34V5h38v29"/><path d="M14 5v13M24 5v13M34 5v13M5 14h38" stroke-width="1.4" opacity=".55"/></svg></div>
@@ -218,7 +227,10 @@ body.browse #d-del{display:flex}
   <div class="chips wrapc" id="x-c"></div>
   <input class="in" id="x-cust" placeholder="Nebo napiš vlastní kategorii" aria-label="Vlastní kategorie">
 
-  <div class="fl">Video z galerie (nepovinné – zůstane na tomto zařízení)</div>
+  <label class="fl" for="x-vlink">Odkaz na video – sdílí se do skupiny (nepovinné)</label>
+  <input class="in" id="x-vlink" placeholder="https://youtube.com/…" inputmode="url" autocapitalize="off">
+
+  <div class="fl">Video z galerie (nepovinné – zůstane jen na tomto zařízení)</div>
   <div class="row">
     <button class="chip" type="button" id="x-vpick">Vybrat video z galerie</button>
     <button class="chip gone" type="button" id="x-vrm">Odebrat video</button>
@@ -226,7 +238,7 @@ body.browse #d-del{display:flex}
   <input type="file" id="x-vfile" accept="video/*" hidden>
   <video class="prev gone" id="x-vprev" controls playsinline></video>
 
-  <div class="fl">Obrázky z galerie – sdílí se do skupiny (nepovinné)</div>
+  <div class="fl">Fotky z galerie – sdílí se do skupiny (nepovinné, max 6)</div>
   <div class="row">
     <button class="chip" type="button" id="x-pick">Přidat fotky z galerie</button>
     <button class="chip gone" type="button" id="x-rm">Odebrat všechny fotky</button>
@@ -264,9 +276,10 @@ body.browse #d-del{display:flex}
 
 <div class="splash scr gone" id="join">
   <h2>Připojit se ke skupině</h2>
-  <div class="lead">Zadej kód skupiny (1–10 zařízení sdílí data přes databázi).</div>
+  <div class="lead">Zadej kód, který ti dal trenér. Cviky a tréninky pak uvidíš na všech svých zařízeních.</div>
   <input class="in" id="j-code" placeholder="Např. GK1" autocapitalize="characters" aria-label="Kód skupiny">
   <div class="err" id="j-err" role="alert"></div>
+  <div class="ok" id="j-ok" role="status"></div>
   <button class="pri" id="j-go">Připojit</button>
   <div class="note" id="j-note"></div>
 </div>
@@ -304,78 +317,87 @@ body.browse #d-del{display:flex}
 </div>
 
 <script>
+/* =====================================================================
+   GK Training – vícezařízeníová verze
+   Data jsou v databázi po samostatných záznamech (ne jeden velký objekt),
+   takže zařízení si navzájem nepřepisují změny.
+
+   /v2/users/{uid}                 účet + profil (+ groupCode u trenéra, joined u hráče)
+   /v2/groups/{KÓD}                {name, coach, coachName, members/{uid}:{name,at}}
+   /v2/ex/{coachUid}/{exId}        cvik (náhled fotky je přímo v záznamu)
+   /v2/img/{coachUid}/{exId}       plné fotky cviku (načítají se až v detailu)
+   /v2/tr/{coachUid}/{trId}        trénink {name, ids}
+   /v2/meta/{coachUid}/rev         čas poslední změny – zařízení se ptají jen na něj
+   ===================================================================== */
 var DB_URL = "https://gkapp-5bd48-default-rtdb.europe-west1.firebasedatabase.app";
+var MAX_MEMBERS = 10, POLL_MS = 6000, MAX_IMGS = 6;
 
 function $(id){return document.getElementById(id)}
 var CATS=["Chytání","Reakce","Nohy","Centry","1 na 1"];
 var LIC=["Bez licence","UEFA C","UEFA B","UEFA A","UEFA Pro","UEFA GK B","UEFA GK A"];
 var FOOT={"Pravá":"pravá noha","Levá":"levá noha","Obě":"obě nohy"};
-var MAX_DEVICES = 10;
 
-var D={users:[],session:null,ex:[],trainings:[],groups:{},devices:{}};
-try{var s0=localStorage.getItem("gk-sync-v1");if(s0){var p0=JSON.parse(s0);D=Object.assign(D,p0||{})}}catch(e){}
-function saveLocal(){try{localStorage.setItem("gk-sync-v1",JSON.stringify(D))}catch(e){}}
+/* ---------- lokální stav (cache pro offline) ---------- */
+var S={me:null,owner:null,ex:[],tr:[],rev:0,grp:null,coach:null,imgs:{},online:true};
+var LS="gk2";
+(function(){
+  try{
+    var p=JSON.parse(localStorage.getItem(LS)||"null");
+    if(p&&typeof p==="object"){S.me=p.me||null;S.owner=p.owner||null;S.ex=p.ex||[];S.tr=p.tr||[];S.rev=p.rev||0;S.grp=p.grp||null;S.coach=p.coach||null}
+  }catch(e){}
+})();
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({me:S.me,owner:S.owner,ex:S.ex,tr:S.tr,rev:S.rev,grp:S.grp,coach:S.coach}))}catch(e){}}
+function clearLocal(){S.me=null;S.owner=null;S.ex=[];S.tr=[];S.rev=0;S.grp=null;S.coach=null;S.imgs={};try{localStorage.removeItem(LS)}catch(e){}}
 
-var deviceId = "";
-try{
-  deviceId = localStorage.getItem("gk-dev-id") || "";
-  if(!deviceId){
-    deviceId = "dev_" + Math.random().toString(36).slice(2,10);
-    localStorage.setItem("gk-dev-id", deviceId);
-  }
-}catch(e){deviceId="dev_local"}
-
-function cloudEnabled(){return /^https?:\/\/.+/i.test(DB_URL.trim())}
-function dbEndpoint(path){return DB_URL.trim().replace(/\/+$/,"") + "/" + path.replace(/^\/+/,"") + ".json"}
-
-function pullCloud(){
-  saveLocal();
-  if(!cloudEnabled())return Promise.resolve(D);
-  return fetch(dbEndpoint("gkapp"))
-    .then(function(r){return r.ok ? r.json() : null})
-    .then(function(remote){
-      if(remote && typeof remote === "object"){
-        if(Array.isArray(remote.users))D.users=remote.users;
-        if(Array.isArray(remote.ex))D.ex=remote.ex;
-        if(Array.isArray(remote.trainings))D.trainings=remote.trainings;
-        if(remote.groups && typeof remote.groups==="object")D.groups=remote.groups;
-        if(remote.devices && typeof remote.devices==="object")D.devices=remote.devices;
-        saveLocal();
-      }
-      return D;
-    })
-    .catch(function(){return D});
+/* ---------- databáze (REST po záznamech) ---------- */
+function dbUrl(path,q){return DB_URL.replace(/\/+$/,"")+"/v2/"+path+".json"+(q?"?"+q:"")}
+function netSet(ok){S.online=ok;$("net").classList[ok?"add":"remove"]("gone")}
+function dbReq(method,path,body,q){
+  var o={method:method};
+  if(body!==undefined){o.headers={"Content-Type":"application/json"};o.body=JSON.stringify(body)}
+  return fetch(dbUrl(path,q),o).then(function(r){
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    netSet(true);return r.json();
+  }).catch(function(e){netSet(false);throw e});
 }
+function dbGet(p,q){return dbReq("GET",p,undefined,q)}
+function dbPut(p,v){return dbReq("PUT",p,v)}
+function dbPatch(p,v){return dbReq("PATCH",p,v)}
+function dbDel(p){return dbReq("DELETE",p)}
 
-function pushCloud(){
-  saveLocal();
-  if(!cloudEnabled())return Promise.resolve(false);
-  var payload={
-    users:D.users,
-    ex:D.ex,
-    trainings:D.trainings,
-    groups:D.groups,
-    devices:D.devices
-  };
-  return fetch(dbEndpoint("gkapp"),{
-    method:"PUT",
-    headers:{"Content-Type":"application/json"},
-    body:JSON.stringify(payload)
-  }).then(function(r){return r.ok}).catch(function(){return false});
+/* ---------- pomocné ---------- */
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function cv(n){return n+(n===1?" cvik":n<5?" cviky":" cviků")}
+function tn(n){return n+(n===1?" trénink":n<5?" tréninky":" tréninků")}
+function gl(g){return g>=5?"5+ GK":g+" GK"}
+function ageTxt(n){return n===1?"1 rok":(n>1&&n<5)?n+" roky":n+" let"}
+function ic(n){return '<svg class="ic"><use href="#i-'+n+'"/></svg>'}
+function tile(attrs,icon,title,small,cls){return '<button class="opt'+(cls?" "+cls:"")+'" '+attrs+'><span class="ib">'+ic(icon)+'</span><span class="tx"><b>'+title+'</b>'+(small?'<small>'+small+'</small>':'')+'</span>'+ic("chev")+'</button>'}
+function initials(n){var w=String(n||"").trim().split(/\s+/);return ((w[0]||"").charAt(0)+(w[1]||"").charAt(0)).toUpperCase()}
+function show(id,on){$(id).classList[on?"remove":"add"]("gone")}
+function setMode(a){var c=document.body.classList;c.remove("ro","pl","browse");a.forEach(function(k){c.add(k)})}
+function normCode(s){return String(s||"").trim().toUpperCase()}
+function arr(x){if(!x)return[];if(Array.isArray(x))return x.filter(function(v){return v!=null});return Object.keys(x).map(function(k){return x[k]})}
+function newId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function listOf(o){
+  if(!o)return[];
+  return Object.keys(o).map(function(k){var v=o[k];v.id=k;return v}).sort(function(a,b){return (b.c||0)-(a.c||0)});
 }
-
-function registerDevice(code){
-  var k = normCode(code) || "DEFAULT";
-  if(!D.devices[k])D.devices[k]={};
-  var list = D.devices[k];
-  var activeIds = Object.keys(list);
-  if(!list[deviceId] && activeIds.length >= MAX_DEVICES){
-    return false;
-  }
-  list[deviceId] = Date.now();
-  return true;
+function slug(s){
+  var t=String(s||"");
+  if(t.normalize)t=t.normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  return t.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
 }
+function curUser(){return S.me}
+function EXS(){return S.ex}
+function TRS(){return S.tr}
+function exById(id){for(var i=0;i<S.ex.length;i++){if(S.ex[i].id===id)return S.ex[i]}}
+function cats(){var a=[];S.ex.forEach(function(x){if(a.indexOf(x.t)<0)a.push(x.t)});return a}
+function ownerOf(me){return me.role==="coach"?me.uid:(me.joined&&me.joined.coachUid?me.joined.coachUid:null)}
+function bumpRev(){return dbPut("meta/"+S.owner+"/rev",Date.now())}
+function bg(){return syncAll(false).then(function(ch){if(ch)rerender()})}
 
+/* ---------- obrázky a video z galerie ---------- */
 function compressImageToDataUrl(file, maxWidth, quality){
   maxWidth = maxWidth || 800;
   quality = quality || 0.72;
@@ -385,15 +407,10 @@ function compressImageToDataUrl(file, maxWidth, quality){
       var img = new Image();
       img.onload = function(){
         var w = img.width, h = img.height;
-        if(w > maxWidth){
-          h = Math.round(h * (maxWidth / w));
-          w = maxWidth;
-        }
+        if(w > maxWidth){h = Math.round(h * (maxWidth / w));w = maxWidth}
         var canvas = document.createElement("canvas");
-        canvas.width = w;
-        canvas.height = h;
-        var ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0, w, h);
+        canvas.width = w;canvas.height = h;
+        canvas.getContext("2d").drawImage(img, 0, 0, w, h);
         resolve(canvas.toDataURL("image/jpeg", quality));
       };
       img.onerror = reject;
@@ -403,19 +420,27 @@ function compressImageToDataUrl(file, maxWidth, quality){
     reader.readAsDataURL(file);
   });
 }
-
-var st={cat:"Vše",g:0,q:"",sel:{},only:null},libRet="cmenu",xg=1,xc="",cur=0,delArm=false,xImgs=[],xVid="",arole="coach",amode="in",pf={lic:"",foot:"",photo:""};
-
+function thumbOf(dataUrl,size){
+  return new Promise(function(res){
+    var im=new Image();
+    im.onload=function(){
+      var c=document.createElement("canvas");c.width=c.height=size;
+      var m=Math.min(im.width,im.height);
+      c.getContext("2d").drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,size,size);
+      res(c.toDataURL("image/jpeg",.6));
+    };
+    im.onerror=function(){res("")};
+    im.src=dataUrl;
+  });
+}
+/* video z galerie zůstává jen na zařízení, kde bylo přidáno (IndexedDB) */
 var mediaDB=null,blobCache={};
 function openMediaDB(){
   if(mediaDB)return Promise.resolve(mediaDB);
   return new Promise(function(resolve,reject){
     if(!window.indexedDB){reject(new Error("no-idb"));return}
     var req=indexedDB.open("gk-media",1);
-    req.onupgradeneeded=function(){
-      var db=req.result;
-      if(!db.objectStoreNames.contains("files"))db.createObjectStore("files");
-    };
+    req.onupgradeneeded=function(){var db=req.result;if(!db.objectStoreNames.contains("files"))db.createObjectStore("files")};
     req.onsuccess=function(){mediaDB=req.result;resolve(mediaDB)};
     req.onerror=function(){reject(req.error)};
   });
@@ -437,12 +462,10 @@ function getMedia(key){
   if(blobCache[key])return Promise.resolve(blobCache[key]);
   return openMediaDB().then(function(db){
     return new Promise(function(resolve){
-      var tx=db.transaction("files","readonly");
-      var req=tx.objectStore("files").get(key);
+      var req=db.transaction("files","readonly").objectStore("files").get(key);
       req.onsuccess=function(){
         var val=req.result;
         if(val instanceof Blob){var u=URL.createObjectURL(val);blobCache[key]=u;resolve(u)}
-        else if(typeof val==="string"){blobCache[key]=val;resolve(val)}
         else resolve("");
       };
       req.onerror=function(){resolve("")};
@@ -452,36 +475,75 @@ function getMedia(key){
 function delMedia(key){
   if(!key||!/^m_/.test(key))return;
   if(blobCache[key]){URL.revokeObjectURL(blobCache[key]);delete blobCache[key]}
-  openMediaDB().then(function(db){
-    var tx=db.transaction("files","readwrite");
-    tx.objectStore("files").delete(key);
-  }).catch(function(){});
-}
-function exImgs(x){
-  if(Array.isArray(x.imgs)&&x.imgs.length)return x.imgs;
-  return x.i?[x.i]:[];
-}
-function exVid(x){
-  return x.vid||x.v||"";
+  openMediaDB().then(function(db){db.transaction("files","readwrite").objectStore("files").delete(key)}).catch(function(){});
 }
 
-function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-function cv(n){return n+(n===1?" cvik":n<5?" cviky":" cviků")}
-function tn(n){return n+(n===1?" trénink":n<5?" tréninky":" tréninků")}
-function gl(g){return g>=5?"5+ GK":g+" GK"}
-function ageTxt(n){return n===1?"1 rok":(n>1&&n<5)?n+" roky":n+" let"}
-function ic(n){return '<svg class="ic"><use href="#i-'+n+'"/></svg>'}
-function tile(attrs,icon,title,small,cls){return '<button class="opt'+(cls?" "+cls:"")+'" '+attrs+'><span class="ib">'+ic(icon)+'</span><span class="tx"><b>'+title+'</b>'+(small?'<small>'+small+'</small>':'')+'</span>'+ic("chev")+'</button>'}
-function initials(n){var w=n.trim().split(/\s+/);return ((w[0]||"").charAt(0)+(w[1]||"").charAt(0)).toUpperCase()}
-function curUser(){if(!D.session)return null;return D.users.filter(function(x){return x.role===D.session.role&&x.name===D.session.name})[0]||null}
-function owner(){var u=curUser();if(!u)return null;return u.role==="coach"?u.name:(u.joined?u.joined.coach:null)}
-function EXS(){var o=owner();if(!o)return D.ex;var f=D.ex.filter(function(x){return x.o===o});return f.length?f:D.ex}
-function TRS(){var o=owner();if(!o)return D.trainings;var f=D.trainings.filter(function(x){return x.o===o});return f.length?f:D.trainings}
-function exById(id){for(var i=0;i<D.ex.length;i++){if(D.ex[i].id===id)return D.ex[i]}}
-function cats(){var a=[];EXS().forEach(function(x){if(a.indexOf(x.t)<0)a.push(x.t)});return a}
-function show(id,on){$(id).classList[on?"remove":"add"]("gone")}
-function setMode(a){var c=document.body.classList;c.remove("ro","pl","browse");a.forEach(function(k){c.add(k)})}
-function normCode(s){return String(s||"").trim().toUpperCase()}
+/* ---------- synchronizace ---------- */
+/* Zařízení se ptají jen na malé číslo "rev". Cviky a tréninky stáhnou, jen když se změnilo. */
+function syncAll(force){
+  if(!S.me||!S.owner)return Promise.resolve(false);
+  var o=S.owner;
+  return dbGet("meta/"+o+"/rev").then(function(rev){
+    rev=rev||0;
+    if(!force&&rev===S.rev&&S.ex)return false;
+    return Promise.all([dbGet("ex/"+o),dbGet("tr/"+o)]).then(function(r){
+      S.ex=listOf(r[0]);S.tr=listOf(r[1]);S.rev=rev;saveLocal();return true;
+    });
+  }).catch(function(){return false});
+}
+function refreshMe(){
+  if(!S.me)return Promise.resolve();
+  return dbGet("users/"+S.me.uid).then(function(u){
+    if(!u)return;
+    var me=Object.assign({},u);delete me.pw;delete me.salt;me.uid=S.me.uid;
+    var old=S.owner;S.me=me;S.owner=ownerOf(me);
+    if(S.owner!==old){S.ex=[];S.tr=[];S.rev=0;S.grp=null;S.coach=null}
+    saveLocal();
+  }).catch(function(){});
+}
+function refreshMeta(){
+  var me=S.me;if(!me)return Promise.resolve();
+  var code=me.role==="coach"?me.groupCode:(me.joined&&me.joined.code);
+  var jobs=[];
+  if(code){
+    jobs.push(Promise.all([dbGet("groups/"+code+"/name"),dbGet("groups/"+code+"/members","shallow=true")]).then(function(r){
+      S.grp=r[0]===null?null:{code:code,name:r[0],count:Object.keys(r[1]||{}).length};
+    }));
+  }else S.grp=null;
+  if(me.role==="player"&&me.joined&&me.joined.coachUid){
+    var cu=me.joined.coachUid;
+    jobs.push(Promise.all([dbGet("users/"+cu+"/profile/club"),dbGet("users/"+cu+"/profile/lic")]).then(function(r){
+      S.coach={club:r[0]||"",lic:r[1]||""};
+    }));
+  }else S.coach=null;
+  return Promise.all(jobs).then(function(){saveLocal()}).catch(function(){});
+}
+function rerender(){
+  var v=curView();
+  if(v==="cmenu")renderCMenu();
+  else if(v==="pmenu")renderMenu();
+  else if(v==="tlist")renderTList();
+  else if(v==="ptrain")renderPTrain();
+  else if(v==="group")updGroupCount();
+  else if(v==="lib")draw();
+  else if(v==="detail"){if(!exById(cur))$("sheet").classList.remove("open");draw()}
+}
+var tickN=0;
+function tick(){
+  if(!S.me||document.hidden)return Promise.resolve();
+  tickN++;
+  var pre=(tickN%5===0)?refreshMe():Promise.resolve();
+  return pre.then(function(){return syncAll(false)}).then(function(ch){
+    var meta=(tickN%3===0)||curView()==="group";
+    return (meta?refreshMeta():Promise.resolve()).then(function(){if(ch||meta)rerender()});
+  });
+}
+setInterval(tick,POLL_MS);
+document.addEventListener("visibilitychange",function(){if(!document.hidden)tick()});
+window.addEventListener("online",function(){tick()});
+
+/* ---------- knihovna ---------- */
+var st={cat:"Vše",g:0,q:"",sel:{},only:null},libRet="cmenu",xg=1,xc="",cur="",delArm=false,xImgs=[],xVid="",arole="coach",amode="in",pf={lic:"",foot:"",photo:""};
 
 function chip(k,v,label,on){return '<button class="chip" data-k="'+k+'" data-v="'+esc(v)+'" aria-pressed="'+on+'">'+esc(label)+'</button>'}
 function draw(){
@@ -493,29 +555,17 @@ function draw(){
   [1,2,3,4,5].forEach(function(n){h+=chip("g",String(n),n>=5?"5+":String(n),st.g===n)});
   $("f-g").innerHTML=h;
   var r=EXS().filter(function(x){
-    return (!st.only||st.only.indexOf(x.id)>-1)&&(st.cat==="Vše"||x.t===st.cat)&&(!st.g||(st.g>=5?x.g>=5:x.g===st.g))&&x.n.toLowerCase().indexOf(st.q)>-1});
+    return (!st.only||st.only.indexOf(x.id)>-1)&&(st.cat==="Vše"||x.t===st.cat)&&(!st.g||(st.g>=5?x.g>=5:x.g===st.g))&&String(x.n).toLowerCase().indexOf(st.q)>-1});
   h="";
-  var pendingThumbs=[];
   r.forEach(function(x){
     var on=!!st.sel[x.id];
-    var imgs=exImgs(x), vid=exVid(x);
-    var thId="th_"+x.id;
-    var thInner=esc(x.t.charAt(0).toUpperCase());
-    if(imgs.length){
-      var cached=blobCache[imgs[0]]||(/^https?:\/\//i.test(imgs[0])||imgs[0].indexOf("data:")===0?imgs[0]:"");
-      if(cached)thInner='<img src="'+esc(cached)+'" alt="">';
-      else pendingThumbs.push({elId:thId,key:imgs[0]});
-    }
-    h+='<li><span class="th" id="'+thId+'">'+thInner+'</span>'
-      +'<div class="body" data-id="'+x.id+'"><h2>'+esc(x.n)+'</h2><div class="pills"><span class="pill cat">'+esc(x.t)+'</span><span class="pill">'+gl(x.g)+'</span>'+(vid?'<span class="pill">video</span>':'')+(imgs.length?'<span class="pill">'+(imgs.length>1?imgs.length+"× foto":"foto")+'</span>':'')+'</div></div>'
-      +'<button class="add" data-id="'+x.id+'" aria-pressed="'+on+'" aria-label="'+(on?"Odebrat z tréninku":"Přidat do tréninku")+'">'+ic(on?"check":"plus")+'</button></li>'});
-  $("list").innerHTML=h;
-  pendingThumbs.forEach(function(pt){
-    getMedia(pt.key).then(function(url){
-      var el=$(pt.elId);
-      if(el&&url)el.innerHTML='<img src="'+esc(url)+'" alt="">';
-    });
+    var thInner=x.th?'<img src="'+esc(x.th)+'" alt="">':esc(String(x.t).charAt(0).toUpperCase());
+    var ni=x.ni||0;
+    h+='<li><span class="th">'+thInner+'</span>'
+      +'<div class="body" data-id="'+esc(x.id)+'"><h2>'+esc(x.n)+'</h2><div class="pills"><span class="pill cat">'+esc(x.t)+'</span><span class="pill">'+gl(x.g)+'</span>'+((x.vl||x.vid)?'<span class="pill">video</span>':'')+(ni?'<span class="pill">'+(ni>1?ni+"× foto":"foto")+'</span>':'')+'</div></div>'
+      +'<button class="add" data-id="'+esc(x.id)+'" aria-pressed="'+on+'" aria-label="'+(on?"Odebrat z tréninku":"Přidat do tréninku")+'">'+ic(on?"check":"plus")+'</button></li>';
   });
+  $("list").innerHTML=h;
   $("empty").textContent=r.length?"":(EXS().length?"Žádný cvik neodpovídá filtrům. Zkus zrušit některý z nich.":"Zatím tu nejsou žádné cviky.");
   $("count").textContent=cv(r.length);
   var n=Object.keys(st.sel).length;
@@ -532,57 +582,71 @@ document.addEventListener("click",function(e){
   var c=e.target.closest(".chip");
   if(c&&c.dataset.k){var k=c.dataset.k;st[k]=(k==="g")?+c.dataset.v:c.dataset.v;draw();return}
   var a=e.target.closest(".add");
-  if(a){var id=+a.dataset.id;if(st.sel[id])delete st.sel[id];else st.sel[id]=1;draw();return}
+  if(a){var id=a.dataset.id;if(st.sel[id])delete st.sel[id];else st.sel[id]=1;draw();return}
   var b=e.target.closest("li .body");
-  if(b)openD(+b.dataset.id)});
+  if(b)openD(b.dataset.id)});
 $("q").addEventListener("input",function(e){st.q=e.target.value.toLowerCase();draw()});
 
+/* ---------- detail cviku ---------- */
 function openD(id){cur=id;delArm=false;showD();$("sheet").classList.add("open");window.scrollTo(0,0)}
+function loadImgs(x){
+  if(S.imgs[x.id])return Promise.resolve(S.imgs[x.id]);
+  return dbGet("img/"+S.owner+"/"+x.id).then(function(v){var a=arr(v);S.imgs[x.id]=a;return a});
+}
 function showD(){
   var x=exById(cur);if(!x)return;
+  var me=S.me,isCoach=me&&me.role==="coach";
   $("d-name").textContent=x.n;
   $("d-pills").innerHTML='<span class="pill cat">'+esc(x.t)+'</span><span class="pill">'+gl(x.g)+'</span>';
   $("d-src").innerHTML=/^https?:\/\//i.test(x.s)?'<a href="'+esc(x.s)+'" target="_blank" rel="noopener">'+esc(x.s)+'</a>':esc(x.s);
-  var imgs=exImgs(x), vid=exVid(x);
-  $("d-media").innerHTML="";
-  if(vid){
-    getMedia(vid).then(function(url){
-      if(!url||cur!==x.id)return;
-      var box=document.createElement("div");
-      if(/^https?:\/\//i.test(url)&&!url.match(/\.(mp4|webm|ogg|mov)(\?|$)/i)){
-        box.innerHTML='<div class="act"><a class="btn main" href="'+esc(url)+'" target="_blank" rel="noopener">'+ic("link")+'Otevřít video</a></div>';
-      }else{
-        box.innerHTML='<video src="'+esc(url)+'" controls playsinline></video>';
-      }
-      $("d-media").appendChild(box);
+  var box=$("d-media");box.innerHTML="";
+  if(x.vl){
+    var l=document.createElement("div");
+    l.innerHTML='<div class="act"><a class="btn main" href="'+esc(x.vl)+'" target="_blank" rel="noopener">'+ic("link")+'Otevřít video</a></div>';
+    box.appendChild(l);
+  }
+  if(x.vid){
+    getMedia(x.vid).then(function(url){
+      if(cur!==x.id)return;
+      var d=document.createElement("div");
+      if(url)d.innerHTML='<video src="'+esc(url)+'" controls playsinline></video>';
+      else d.innerHTML='<div class="note" style="margin-top:14px">Video z galerie je uložené jen na zařízení, kde ho trenér přidal. Pro sdílení použij odkaz na video.</div>';
+      box.appendChild(d);
     });
   }
-  imgs.forEach(function(key,idx){
-    getMedia(key).then(function(url){
-      if(!url||cur!==x.id)return;
-      var img=document.createElement("img");
-      img.src=url;
-      img.alt="Obrázek ke cviku "+(idx+1);
-      $("d-media").appendChild(img);
-    });
-  });
+  if(x.ni>0){
+    var ph=document.createElement("div");ph.className="note";ph.style.marginTop="14px";ph.textContent="Načítám fotky…";
+    box.appendChild(ph);
+    loadImgs(x).then(function(list){
+      if(cur!==x.id)return;
+      ph.remove();
+      list.forEach(function(u,idx){var im=document.createElement("img");im.src=u;im.alt="Obrázek ke cviku "+(idx+1);box.appendChild(im)});
+    }).catch(function(){if(cur===x.id)ph.textContent="Fotky se nepodařilo načíst (bez připojení)."});
+  }
   $("d-add").textContent=st.sel[cur]?"Odebrat z tréninku":"Přidat do tréninku";
-  $("d-del").textContent=delArm?"Opravdu smazat?":"Smazat cvik"}
+  $("d-del").textContent=delArm?"Opravdu smazat?":"Smazat cvik";
+  $("d-del").style.visibility=isCoach?"visible":"hidden";
+}
 $("d-add").onclick=function(){if(st.sel[cur])delete st.sel[cur];else st.sel[cur]=1;draw();showD()};
 $("d-del").onclick=function(){
   if(!delArm){delArm=true;showD();return}
-  var target=exById(cur);
-  if(target){
-    exImgs(target).forEach(delMedia);
-    delMedia(exVid(target));
-  }
-  D.ex=D.ex.filter(function(x){return x.id!==cur});
-  D.trainings.forEach(function(t){t.ids=t.ids.filter(function(i){return i!==cur})});
-  delete st.sel[cur];pushCloud().then(function(){
-    $("sheet").classList.remove("open");draw();
+  var x=exById(cur),o=S.owner,id=cur;
+  if(!x||!o)return;
+  var jobs=[dbDel("ex/"+o+"/"+id),dbDel("img/"+o+"/"+id)];
+  S.tr.forEach(function(t){
+    var ids=arr(t.ids);
+    if(ids.indexOf(id)>-1)jobs.push(dbPut("tr/"+o+"/"+t.id+"/ids",ids.filter(function(i){return i!==id})));
   });
+  Promise.all(jobs).then(bumpRev).then(function(){
+    delMedia(x.vid);
+    S.ex=S.ex.filter(function(e){return e.id!==id});
+    S.tr.forEach(function(t){t.ids=arr(t.ids).filter(function(i){return i!==id})});
+    delete S.imgs[id];delete st.sel[id];saveLocal();
+    $("sheet").classList.remove("open");draw();
+  }).catch(function(){$("d-del").textContent="Nepodařilo se smazat (bez připojení?)";delArm=false});
 };
 
+/* ---------- navigace ---------- */
 var OV=["role","login","cmenu","prof","xform","tform","tlist","group","pmenu","join","ptrain"];
 var PAR={role:"splash",login:"role",cmenu:"splash",xform:"cmenu",tform:"lib",tlist:"cmenu",group:"cmenu",pmenu:"splash",join:"pmenu",ptrain:"pmenu"};
 function hideAll(){OV.forEach(function(i){show(i,false)});$("sheet").classList.remove("open")}
@@ -595,14 +659,15 @@ function nav(v){hideAll();
   else if(v==="tlist")openTList();
   else if(v==="group")openGroup();
   else if(v==="pmenu")openMenu();
-  else if(v==="ptrain")openPTrain()}
+  else if(v==="ptrain")openPTrain();
+  else if(v==="join")openJoin()}
 function curView(){
   if(!$("splash").classList.contains("gone"))return "splash";
   for(var i=0;i<OV.length;i++){if(!$(OV[i]).classList.contains("gone"))return OV[i]}
   return $("sheet").classList.contains("open")?"detail":"lib"}
 function goBack(){var v=curView();
   if(v==="detail"){$("sheet").classList.remove("open");return}
-  var t=v==="lib"?libRet:v==="prof"?(curUser()&&curUser().role==="coach"?"cmenu":"pmenu"):PAR[v];
+  var t=v==="lib"?libRet:v==="prof"?(S.me&&S.me.role==="coach"?"cmenu":"pmenu"):PAR[v];
   nav(t)}
 function updCorner(){$("corner").style.display=curView()==="splash"?"none":"flex"}
 $("corner").onclick=goBack;
@@ -610,14 +675,13 @@ new MutationObserver(updCorner).observe(document.body,{attributes:true,subtree:t
 
 $("start").onclick=function(){
   show("splash",false);
-  pullCloud().then(function(){
-    if(curUser())enter();
-    else show("role",true);
-  });
+  if(S.me){enter();refreshMe().then(function(){return syncAll(true)}).then(function(){return refreshMeta()}).then(rerender)}
+  else show("role",true);
 };
 $("role").addEventListener("click",function(e){var o=e.target.closest(".opt");if(!o)return;
   show("role",false);arole=o.dataset.role;amode="in";openAuth()});
 
+/* ---------- účty (uložené v databázi, funguje na všech zařízeních) ---------- */
 function hash(pw,salt){
   var t=salt+":"+pw;
   if(window.crypto&&crypto.subtle&&window.TextEncoder){
@@ -633,7 +697,7 @@ function openAuth(){
   $("a-h").textContent=(arole==="coach"?"Trenér":"Hráč")+" – účet";
   $("a-tabs").innerHTML='<button type="button" data-m="in" aria-pressed="'+(amode==="in")+'">Přihlásit</button><button type="button" data-m="up" aria-pressed="'+(amode==="up")+'">Registrace</button>';
   $("u-go").textContent=amode==="in"?"Přihlásit":"Vytvořit účet";
-  $("u-note").textContent="Sdílení až pro 10 zařízení přes Firebase Realtime Database aktivní.";
+  $("u-note").textContent="Účet je v cloudu – přihlásíš se na kterémkoli zařízení.";
   $("u-err").textContent="";
   show("login",true);
 }
@@ -641,41 +705,50 @@ $("a-tabs").addEventListener("click",function(e){
   var b=e.target.closest("button");if(!b)return;
   amode=b.dataset.m;openAuth();
 });
+function startSession(uid,u){
+  var me=Object.assign({},u);delete me.pw;delete me.salt;me.uid=uid;
+  S.me=me;S.owner=ownerOf(me);S.ex=[];S.tr=[];S.rev=0;S.grp=null;S.coach=null;S.imgs={};
+  saveLocal();
+  $("u-pass").value="";$("u-name").value="";
+  return syncAll(true).then(refreshMeta).then(enter);
+}
 $("u-go").onclick=function(){
-  var name=$("u-name").value.trim(), pass=$("u-pass").value;
-  if(!name||!pass){$("u-err").textContent="Vyplň jméno i heslo.";return}
-  pullCloud().then(function(){
-    var existing=D.users.filter(function(u){return u.role===arole&&u.name.toLowerCase()===name.toLowerCase()})[0];
+  var name=$("u-name").value.trim(), pass=$("u-pass").value, er=$("u-err"), btn=$("u-go");
+  er.textContent="";
+  if(!name||!pass){er.textContent="Vyplň jméno i heslo.";return}
+  var sl=slug(name);
+  if(!sl){er.textContent="Jméno musí obsahovat písmena nebo čísla.";return}
+  var uid=(arole==="coach"?"c_":"p_")+sl;
+  btn.disabled=true;
+  dbGet("users/"+uid).then(function(ex){
     if(amode==="up"){
-      if(existing){$("u-err").textContent="Účet s tímto jménem už existuje.";return}
+      if(pass.length<4){er.textContent="Heslo musí mít aspoň 4 znaky.";return}
+      if(ex){er.textContent="Účet s tímto jménem už existuje. Přihlas se.";return}
       var salt=Math.random().toString(36).slice(2,10);
-      hash(pass,salt).then(function(pwHash){
-        var u={name:name,role:arole,salt:salt,pw:pwHash,profile:{}};
-        D.users.push(u);
-        D.session={role:arole,name:u.name};
-        pushCloud().then(enter);
-      });
-    }else{
-      if(!existing){$("u-err").textContent="Účet nenalezen. Zkus registraci.";return}
-      hash(pass,existing.salt).then(function(pwHash){
-        if(pwHash!==existing.pw){$("u-err").textContent="Nesprávné heslo.";return}
-        D.session={role:arole,name:existing.name};
-        saveLocal();enter();
+      return hash(pass,salt).then(function(h){
+        var u={name:name,role:arole,salt:salt,pw:h,c:Date.now()};
+        return dbPut("users/"+uid,u).then(function(){return startSession(uid,u)});
       });
     }
-  });
+    if(!ex){er.textContent="Účet nenalezen. Zkus registraci.";return}
+    return hash(pass,ex.salt).then(function(h){
+      if(h!==ex.pw){er.textContent="Nesprávné heslo.";return}
+      return startSession(uid,ex);
+    });
+  }).catch(function(){er.textContent="Bez připojení k databázi. Zkus to znovu."}).then(function(){btn.disabled=false});
 };
+$("u-pass").addEventListener("keydown",function(e){if(e.key==="Enter")$("u-go").click()});
 function enter(){
-  var u=curUser();if(!u){show("role",true);return}
-  if(u.role==="coach")openCMenu();
-  else openMenu();
+  if(!S.me){show("role",true);return}
+  if(S.me.role==="coach")openCMenu();else openMenu();
 }
 function logout(){
-  D.session=null;saveLocal();hideAll();setMode([]);show("role",true);
+  clearLocal();hideAll();setMode([]);show("role",true);
 }
 
+/* ---------- profil ---------- */
 function openProf(){
-  var u=curUser();if(!u)return;
+  var u=S.me;if(!u)return;
   var p=u.profile||{};
   pf={lic:p.lic||"",foot:p.foot||"",photo:p.photo||""};
   $("pf-name").textContent=u.name;
@@ -687,12 +760,12 @@ function openProf(){
   $("pf-err").textContent="";$("pf-ok").textContent="";
   show("pf-coach",u.role==="coach");
   show("pf-player",u.role==="player");
-  $("pf-lic-c").value=LIC.indexOf(pf.lic)<0?pf.lic:"";
+  $("pf-lic-c").value=(pf.lic&&LIC.indexOf(pf.lic)<0)?pf.lic:"";
   renderProfChips();renderAv();
   hideAll();show("prof",true);
 }
 function renderAv(){
-  var u=curUser();if(!u)return;
+  var u=S.me;if(!u)return;
   if(pf.photo){$("pf-av").innerHTML='<img src="'+esc(pf.photo)+'" alt="">'}
   else{$("pf-av").textContent=initials(u.name)}
 }
@@ -708,9 +781,7 @@ $("pf-lic").addEventListener("click",function(e){
   var b=e.target.closest(".chip");if(!b)return;
   pf.lic=b.dataset.lic;$("pf-lic-c").value="";renderProfChips();
 });
-$("pf-lic-c").addEventListener("input",function(e){
-  pf.lic=e.target.value.trim();renderProfChips();
-});
+$("pf-lic-c").addEventListener("input",function(e){pf.lic=e.target.value.trim();renderProfChips()});
 $("pf-foot").addEventListener("click",function(e){
   var b=e.target.closest(".chip");if(!b)return;
   pf.foot=b.dataset.foot;renderProfChips();
@@ -718,13 +789,11 @@ $("pf-foot").addEventListener("click",function(e){
 $("pf-photo").onclick=function(){$("pf-file").click()};
 $("pf-file").addEventListener("change",function(e){
   var file=e.target.files&&e.target.files[0];if(!file)return;
-  compressImageToDataUrl(file, 400, 0.75).then(function(dataUrl){
-    pf.photo=dataUrl;renderAv();
-  });
+  compressImageToDataUrl(file, 256, 0.75).then(function(d){pf.photo=d;renderAv()});
 });
 $("pf-save").onclick=function(){
-  var u=curUser();if(!u)return;
-  u.profile={
+  var u=S.me;if(!u)return;
+  var p={
     club:$("pf-club").value.trim(),
     age:$("pf-age").value.trim(),
     lic:pf.lic,
@@ -733,29 +802,22 @@ $("pf-save").onclick=function(){
     foot:pf.foot,
     photo:pf.photo
   };
-  pushCloud().then(function(){
-    $("pf-ok").textContent="Profil uložen.";
-  });
+  $("pf-err").textContent="";$("pf-ok").textContent="Ukládám…";
+  dbPut("users/"+u.uid+"/profile",p).then(function(){
+    u.profile=p;saveLocal();$("pf-ok").textContent="Profil uložen.";
+  }).catch(function(){$("pf-ok").textContent="";$("pf-err").textContent="Profil se nepodařilo uložit (bez připojení?)."});
 };
-
 function profCardHtml(u,sub){
   var p=u.profile||{};
   var avHtml=p.photo?'<img src="'+esc(p.photo)+'" alt="">':esc(initials(u.name));
   var info=[p.club,p.age?ageTxt(+p.age):""].filter(Boolean).join(" · ");
   return '<button class="pcard" id="open-prof"><span class="av">'+avHtml+'</span><span class="tx"><b>'+esc(u.name)+'</b>'+(info?'<small>'+esc(info)+'</small>':'')+(sub?'<small class="st">'+esc(sub)+'</small>':'')+'</span>'+ic("chev")+'</button>';
 }
-function coachGroupObj(coachName){
-  var keys=Object.keys(D.groups||{});
-  for(var i=0;i<keys.length;i++){
-    var g=D.groups[keys[i]];
-    if(g&&g.coach===coachName)return g;
-  }
-  return null;
-}
-function openCMenu(){
-  var u=curUser();if(!u)return;
-  var grp=coachGroupObj(u.name);
-  var gTxt=grp?(grp.name+" · kód "+grp.code):"Vytvoř kód skupiny";
+
+/* ---------- menu trenéra ---------- */
+function renderCMenu(){
+  var u=S.me;if(!u)return;
+  var gTxt=u.groupCode?(((S.grp&&S.grp.name)||"Skupina")+" · kód "+u.groupCode):"Vytvoř kód skupiny";
   $("c-body").innerHTML=
     profCardHtml(u,gTxt)+
     tile('id="m-lib"',"book","Knihovna cviků",cv(EXS().length)+" · prohlížení a mazání")+
@@ -764,20 +826,29 @@ function openCMenu(){
     tile('id="m-tr"',"cal","Moje tréninky",tn(TRS().length))+
     tile('id="m-grp"',"users","Moje skupina",gTxt)+
     tile('id="m-out"',"out","Odhlásit se","","out");
-  hideAll();setMode([]);show("cmenu",true);
-  $("open-prof").onclick=openProf;
-  $("m-lib").onclick=function(){pullCloud().then(function(){lib(["browse"],"Knihovna cviků",cv(EXS().length),"cmenu")})};
-  $("m-new").onclick=openX;
-  $("m-plan").onclick=function(){pullCloud().then(function(){lib([],"Složit trénink","Vyber cviky a ulož trénink","cmenu")})};
-  $("m-tr").onclick=function(){pullCloud().then(openTList)};
-  $("m-grp").onclick=function(){pullCloud().then(openGroup)};
-  $("m-out").onclick=logout;
 }
+function openCMenu(){
+  hideAll();setMode([]);renderCMenu();show("cmenu",true);
+  refreshMeta().then(function(){if(curView()==="cmenu")renderCMenu()});
+  bg();
+}
+$("c-body").addEventListener("click",function(e){
+  var o=e.target.closest(".opt,.pcard");if(!o)return;
+  var i=o.id;
+  if(i==="open-prof")openProf();
+  else if(i==="m-lib"){lib(["browse"],"Knihovna cviků",cv(EXS().length),"cmenu");bg()}
+  else if(i==="m-new")openX();
+  else if(i==="m-plan"){lib([],"Složit trénink","Vyber cviky a ulož trénink","cmenu");bg()}
+  else if(i==="m-tr"){openTList();bg()}
+  else if(i==="m-grp")openGroup();
+  else if(i==="m-out")logout();
+});
 
+/* ---------- nový cvik ---------- */
 function openX(){
   xg=1;xc="";xImgs=[];xVid="";
-  $("x-name").value="";$("x-src").value="";$("x-cust").value="";
-  $("x-err").textContent="";$("x-ok").textContent="";
+  $("x-name").value="";$("x-src").value="";$("x-cust").value="";$("x-vlink").value="";
+  $("x-err").textContent="";$("x-ok").textContent="";$("x-save").disabled=false;
   $("x-vprev").src="";show("x-vprev",false);show("x-vrm",false);
   $("x-thumbs").innerHTML="";show("x-thumbs",false);show("x-rm",false);
   renderXChips();hideAll();show("xform",true);
@@ -797,187 +868,228 @@ $("x-cust").addEventListener("input",function(e){xc=e.target.value.trim();render
 $("x-vpick").onclick=function(){$("x-vfile").click()};
 $("x-vfile").addEventListener("change",function(e){
   var f=e.target.files&&e.target.files[0];if(!f)return;
-  putMedia(f).then(function(key){
-    xVid=key;
-    return getMedia(key);
-  }).then(function(url){
+  putMedia(f).then(function(key){xVid=key;return getMedia(key)}).then(function(url){
     $("x-vprev").src=url;show("x-vprev",true);show("x-vrm",true);
   });
 });
 $("x-vrm").onclick=function(){
   delMedia(xVid);xVid="";$("x-vfile").value="";$("x-vprev").src="";show("x-vprev",false);show("x-vrm",false);
 };
-
 $("x-pick").onclick=function(){$("x-file").click()};
 $("x-file").addEventListener("change",function(e){
-  var files=Array.from(e.target.files||[]);if(!files.length)return;
-  Promise.all(files.map(function(f){return compressImageToDataUrl(f, 800, 0.72)})).then(function(dataUrls){
-    xImgs=xImgs.concat(dataUrls);renderXThumbs();
+  var files=Array.from(e.target.files||[]).slice(0,Math.max(0,MAX_IMGS-xImgs.length));
+  if(!files.length){$("x-err").textContent="Nejvýš "+MAX_IMGS+" fotek ke cviku.";return}
+  Promise.all(files.map(function(f){return compressImageToDataUrl(f,800,0.72)})).then(function(urls){
+    xImgs=xImgs.concat(urls);renderXThumbs();
   });
 });
 function renderXThumbs(){
   if(!xImgs.length){$("x-thumbs").innerHTML="";show("x-thumbs",false);show("x-rm",false);return}
   show("x-thumbs",true);show("x-rm",true);
-  $("x-thumbs").innerHTML=xImgs.map(function(k,idx){
-    return '<div class="th-item" id="xt_'+idx+'"><button type="button" class="th-rm" data-rm="'+idx+'" aria-label="Odebrat obrázek">×</button></div>';
+  $("x-thumbs").innerHTML=xImgs.map(function(u,idx){
+    return '<div class="th-item"><img src="'+esc(u)+'" alt=""><button type="button" class="th-rm" data-rm="'+idx+'" aria-label="Odebrat obrázek">×</button></div>';
   }).join("");
-  xImgs.forEach(function(k,idx){
-    getMedia(k).then(function(url){
-      var box=$("xt_"+idx);
-      if(box&&url){
-        var img=document.createElement("img");img.src=url;img.alt="";
-        box.insertBefore(img,box.firstChild);
-      }
-    });
-  });
 }
 $("x-thumbs").addEventListener("click",function(e){
   var b=e.target.closest(".th-rm");if(!b)return;
-  var idx=+b.dataset.rm;
-  delMedia(xImgs[idx]);xImgs.splice(idx,1);renderXThumbs();
+  xImgs.splice(+b.dataset.rm,1);renderXThumbs();
 });
-$("x-rm").onclick=function(){
-  xImgs.forEach(delMedia);xImgs=[];$("x-file").value="";renderXThumbs();
-};
+$("x-rm").onclick=function(){xImgs=[];$("x-file").value="";renderXThumbs()};
 
 $("x-save").onclick=function(){
-  var u=curUser();if(!u)return;
+  var u=S.me;if(!u||u.role!=="coach"||!S.owner)return;
   var n=$("x-name").value.trim();
   var cat=($("x-cust").value.trim()||xc||"Chytání");
+  var vl=$("x-vlink").value.trim();
   if(!n){$("x-err").textContent="Vyplň název cviku.";return}
-  var item={
-    id:Date.now(),
-    o:u.name,
-    n:n,
-    t:cat,
-    g:xg,
-    s:$("x-src").value.trim()||"vlastní",
-    imgs:xImgs.slice(),
-    vid:xVid
-  };
-  D.ex.unshift(item);
-  pushCloud().then(function(){
-    $("x-err").textContent="";$("x-ok").textContent="Cvik uložen.";
-    setTimeout(openCMenu,450);
-  });
+  if(vl&&!/^https?:\/\//i.test(vl)){$("x-err").textContent="Odkaz na video musí začínat http:// nebo https://";return}
+  var btn=$("x-save");btn.disabled=true;
+  $("x-err").textContent="";$("x-ok").textContent="Ukládám…";
+  var id=newId(),o=S.owner,imgs=xImgs.slice();
+  var rec={n:n,t:cat,g:xg,s:$("x-src").value.trim()||"vlastní",c:Date.now(),ni:imgs.length};
+  if(vl)rec.vl=vl;
+  if(xVid)rec.vid=xVid;
+  (imgs.length?thumbOf(imgs[0],120):Promise.resolve("")).then(function(th){
+    if(th)rec.th=th;
+    var jobs=[dbPut("ex/"+o+"/"+id,rec)];
+    if(imgs.length)jobs.push(dbPut("img/"+o+"/"+id,imgs));
+    return Promise.all(jobs);
+  }).then(bumpRev).then(function(){
+    S.ex.unshift(Object.assign({id:id},rec));S.imgs[id]=imgs;saveLocal();
+    $("x-ok").textContent="Cvik uložen a sdílen se skupinou.";
+    setTimeout(function(){if(curView()==="xform")openCMenu()},500);
+  }).catch(function(){
+    $("x-ok").textContent="";
+    $("x-err").textContent="Uložení se nepovedlo (bez připojení?). Zkus to znovu.";
+  }).then(function(){btn.disabled=false});
 };
 
+/* ---------- tréninky ---------- */
 $("go").onclick=function(){
-  var ids=Object.keys(st.sel).map(function(k){return +k});
+  var ids=Object.keys(st.sel);
   if(!ids.length)return;
   $("t-sum").textContent="Vybráno: "+cv(ids.length);
-  $("t-name").value="";$("t-err").textContent="";
+  $("t-name").value="";$("t-err").textContent="";$("t-save").disabled=false;
   hideAll();show("tform",true);
 };
 $("t-save").onclick=function(){
-  var u=curUser();if(!u)return;
+  var u=S.me;if(!u||u.role!=="coach"||!S.owner)return;
   var name=$("t-name").value.trim();
   if(!name){$("t-err").textContent="Zadej název tréninku.";return}
-  var ids=Object.keys(st.sel).map(function(k){return +k});
-  D.trainings.unshift({id:Date.now(),o:u.name,name:name,ids:ids});
-  pushCloud().then(openCMenu);
+  var ids=Object.keys(st.sel),id=newId(),o=S.owner,rec={name:name,ids:ids,c:Date.now()};
+  var btn=$("t-save");btn.disabled=true;$("t-err").textContent="";
+  dbPut("tr/"+o+"/"+id,rec).then(bumpRev).then(function(){
+    S.tr.unshift(Object.assign({id:id},rec));saveLocal();openCMenu();
+  }).catch(function(){$("t-err").textContent="Uložení se nepovedlo (bez připojení?). Zkus to znovu."}).then(function(){btn.disabled=false});
 };
-
-function openTList(){
+function renderTList(){
   var trs=TRS();
   $("tl-items").innerHTML=trs.length?trs.map(function(t){
-    return tile('data-tid="'+t.id+'"',"cal",esc(t.name),cv(t.ids.length));
+    return tile('data-tid="'+esc(t.id)+'"',"cal",esc(t.name),cv(arr(t.ids).length));
   }).join(""): '<div class="empty">Zatím nemáš uložený žádný trénink.</div>';
-  hideAll();show("tlist",true);
 }
+function openTList(){hideAll();renderTList();show("tlist",true)}
 $("tl-items").addEventListener("click",function(e){
   var o=e.target.closest(".opt");if(!o)return;
-  var t=TRS().filter(function(x){return String(x.id)===o.dataset.tid})[0];
-  if(t)lib(["ro","pl"],t.name,cv(t.ids.length),"tlist",t.ids);
+  var t=TRS().filter(function(x){return x.id===o.dataset.tid})[0];
+  if(t)lib(["ro","pl"],t.name,cv(arr(t.ids).length),"tlist",arr(t.ids));
 });
 
-var groupBound=false;
-function openGroup(){
-  var u=curUser();if(!u)return;
-  var g=coachGroupObj(u.name);
-  var devCount = g && D.devices[normCode(g.code)] ? Object.keys(D.devices[normCode(g.code)]).length : 0;
+/* ---------- skupina trenéra ---------- */
+function renderGroup(){
+  var u=S.me;if(!u)return;
+  var code=u.groupCode||"",g=S.grp;
   $("g-body").innerHTML=
-    (g?('<div class="gn">'+esc(g.name)+'</div><div class="codebox">'+esc(g.code)+'</div><div class="note">Připojených zařízení: '+devCount+' / '+MAX_DEVICES+'</div>'):'<div class="lead">Vytvoř název skupiny a kód pro připojení hráčů (až 10 zařízení).</div>')+
+    (code?('<div class="gn">'+esc((g&&g.name)||"")+'</div><div class="codebox">'+esc(code)+'</div><div class="note" id="g-count">Připojených hráčů: '+(g?g.count:0)+' / '+MAX_MEMBERS+'</div>')
+         :'<div class="lead">Vytvoř název skupiny a kód. Hráči ho zadají na svém telefonu a uvidí tvoje cviky a tréninky.</div>')+
     '<label class="fl" for="g-name">Název skupiny</label>'+
-    '<input class="in" id="g-name" value="'+(g?esc(g.name):"Brankáři")+'" placeholder="Např. U19 Brankáři">'+
-    '<label class="fl" for="g-code">Kód skupiny</label>'+
-    '<input class="in" id="g-code" value="'+(g?esc(g.code):"GK1")+'" autocapitalize="characters" placeholder="Např. GK1">'+
-    '<button class="pri" id="g-save">Uložit skupinu</button>';
-  hideAll();show("group",true);
-  if(!groupBound){
-    groupBound=true;
-    $("g-body").addEventListener("click",function(e){
-      if(e.target && e.target.id==="g-save"){
-        var me=curUser();if(!me)return;
-        var nm=($("g-name").value.trim()||"Brankáři");
-        var cd=normCode($("g-code").value)||"GK1";
-        Object.keys(D.groups).forEach(function(k){
-          if(D.groups[k] && D.groups[k].coach===me.name)delete D.groups[k];
-        });
-        D.groups[cd]={coach:me.name,name:nm,code:cd};
-        registerDevice(cd);
-        pushCloud().then(openGroup);
-      }
-    });
+    '<input class="in" id="g-name" value="'+esc((g&&g.name)||"Brankáři")+'" placeholder="Např. U19 Brankáři">'+
+    '<label class="fl" for="g-code">Kód skupiny'+(code?' (nelze změnit)':'')+'</label>'+
+    '<input class="in" id="g-code" value="'+esc(code)+'" autocapitalize="characters" placeholder="Např. GK1"'+(code?' disabled':'')+'>'+
+    '<div class="err" id="g-err" role="alert"></div>'+
+    '<button class="pri" id="g-save">'+(code?"Uložit název":"Vytvořit skupinu")+'</button>';
+}
+function updGroupCount(){
+  var el=$("g-count");if(el&&S.grp)el.textContent="Připojených hráčů: "+S.grp.count+" / "+MAX_MEMBERS;
+}
+function openGroup(){
+  hideAll();renderGroup();show("group",true);
+  refreshMeta().then(function(){if(curView()==="group"){
+    if(S.grp&&$("g-name")&&!$("g-name").matches(":focus"))$("g-name").value=S.grp.name;
+    updGroupCount()}});
+}
+$("g-body").addEventListener("click",function(e){
+  if(!e.target||e.target.id!=="g-save")return;
+  var me=S.me;if(!me||me.role!=="coach")return;
+  var nm=($("g-name").value.trim()||"Brankáři"),er=$("g-err"),btn=$("g-save");
+  er.textContent="";
+  if(me.groupCode){
+    btn.disabled=true;
+    dbPut("groups/"+me.groupCode+"/name",nm).then(function(){
+      if(S.grp)S.grp.name=nm;
+      if(!S.grp)S.grp={code:me.groupCode,name:nm,count:0};
+      saveLocal();renderGroup();
+    }).catch(function(){er.textContent="Nepodařilo se uložit (bez připojení?)."}).then(function(){btn.disabled=false});
+    return;
   }
-}
+  var cd=normCode($("g-code").value)||"GK1";
+  if(!/^[A-Z0-9]{2,12}$/.test(cd)){er.textContent="Kód: 2–12 znaků, jen písmena A–Z a čísla.";return}
+  btn.disabled=true;
+  dbGet("groups/"+cd+"/coach").then(function(coach){
+    if(coach&&coach!==me.uid){er.textContent="Tento kód už používá jiný trenér. Zvol jiný.";return}
+    return dbPatch("groups/"+cd,{name:nm,coach:me.uid,coachName:me.name}).then(function(){
+      return dbPut("users/"+me.uid+"/groupCode",cd);
+    }).then(function(){
+      me.groupCode=cd;S.grp={code:cd,name:nm,count:0};saveLocal();
+      return refreshMeta();
+    }).then(function(){renderGroup()});
+  }).catch(function(){er.textContent="Nepodařilo se vytvořit skupinu (bez připojení?)."}).then(function(){btn.disabled=false});
+});
 
-function openMenu(){
-  var u=curUser();if(!u)return;
-  var j=u.joined;
-  var statusTxt = j
-    ? ("Připojen · " + j.group + " · kód " + j.code + " · " + j.coach)
-    : "Nepřipojen ke skupině";
+/* ---------- hráč: menu, připojení ke skupině, tréninky ---------- */
+function renderMenu(){
+  var u=S.me;if(!u)return;
+  var j=u.joined, cp=S.coach||{};
+  var ex=[];if(cp.club)ex.push(cp.club);if(cp.lic)ex.push(cp.lic);
+  var statusTxt=j?("Připojen · "+j.group+" · kód "+j.code+" · "+j.coach):"Nepřipojen ke skupině";
+  var banner=j
+    ? '<div class="conn"><span class="dot"></span><b>Připojen</b><span class="t">'+esc(j.group)+' · kód '+esc(j.code)+(ex.length?' · '+esc(ex.join(", ")):'')+'</span></div>'
+    : '<div class="conn off"><span class="dot"></span><b>Nepřipojen</b><span class="t">Zadej kód od trenéra</span></div>';
   $("p-opts").innerHTML=
+    banner+
     profCardHtml(u, statusTxt)+
-    tile('id="p-join"',"users", j ? "Připojen: " + j.group : "Připojit se ke skupině", j ? ("Kód " + j.code + " · změnit skupinu") : "Zadej kód od trenéra")+
+    tile('id="p-join"',"users", j ? "Připojen: "+j.group : "Připojit se ke skupině", j ? ("Kód "+j.code+" · změnit skupinu") : "Zadej kód od trenéra")+
     tile('id="p-tr"',"cal","Tréninky",tn(TRS().length))+
-    tile('id="p-cat"',"book","Cviky podle kategorie","Filtrovat podle zaměření")+
+    tile('id="p-cat"',"book","Cviky podle kategorie",cv(EXS().length))+
     tile('id="p-out"',"out","Odhlásit se","","out");
-  hideAll();setMode([]);show("pmenu",true);
-  $("open-prof").onclick=openProf;
-  $("p-join").onclick=function(){pullCloud().then(openJoin)};
-  $("p-tr").onclick=function(){pullCloud().then(openPTrain)};
-  $("p-cat").onclick=function(){pullCloud().then(function(){lib(["ro"],"Cviky podle kategorie",owner()||"Všechny cviky","pmenu")})};
-  $("p-out").onclick=logout;
 }
+function openMenu(){
+  hideAll();setMode([]);renderMenu();show("pmenu",true);
+  refreshMeta().then(function(){if(curView()==="pmenu")renderMenu()});
+  bg();
+}
+$("p-opts").addEventListener("click",function(e){
+  var o=e.target.closest(".opt,.pcard");if(!o)return;
+  var i=o.id;
+  if(i==="open-prof")openProf();
+  else if(i==="p-join")openJoin();
+  else if(i==="p-tr"){openPTrain();bg()}
+  else if(i==="p-cat"){lib(["ro"],"Cviky podle kategorie",(S.me.joined&&S.me.joined.group)||"Nejdřív se připoj ke skupině","pmenu");bg()}
+  else if(i==="p-out")logout();
+});
 function openJoin(){
-  var u=curUser();if(!u)return;
+  var u=S.me;if(!u)return;
   $("j-code").value=u.joined?u.joined.code:"";
-  $("j-note").textContent="Limit skupiny: "+MAX_DEVICES+" zařízení.";
-  $("j-err").textContent="";
+  $("j-note").textContent="Skupina má limit "+MAX_MEMBERS+" hráčů.";
+  $("j-err").textContent="";$("j-ok").textContent="";
+  $("j-go").disabled=false;$("j-go").textContent="Připojit";
   hideAll();show("join",true);
 }
 $("j-go").onclick=function(){
-  var u=curUser();if(!u)return;
-  var code=normCode($("j-code").value);
-  if(!code){$("j-err").textContent="Zadej kód skupiny.";return}
-  pullCloud().then(function(){
-    var grp=D.groups[code];
-    if(!grp){
-      $("j-err").textContent="Kód nenalezen, zkontroluj u trenéra.";
-      return;
-    }
-    if(!registerDevice(code)){
-      $("j-err").textContent="Dosáhnut limit "+MAX_DEVICES+" připojených zařízení.";
-      return;
-    }
-    u.joined={code:grp.code,group:grp.name,coach:grp.coach};
-    pushCloud().then(openMenu);
-  });
+  var me=S.me;if(!me||me.role!=="player")return;
+  var code=normCode($("j-code").value),er=$("j-err"),btn=$("j-go");
+  er.textContent="";
+  if(!code){er.textContent="Zadej kód skupiny.";return}
+  btn.disabled=true;
+  dbGet("groups/"+code).then(function(g){
+    if(!g||!g.coach){er.textContent="Kód nenalezen, zkontroluj u trenéra.";btn.disabled=false;return}
+    var mine=g.members&&g.members[me.uid];
+    var oldCode=me.joined&&me.joined.code;
+    var leave=(oldCode&&oldCode!==code)?dbDel("groups/"+oldCode+"/members/"+me.uid).catch(function(){}):Promise.resolve();
+    return leave.then(function(){
+      return dbPut("groups/"+code+"/members/"+me.uid,{name:me.name,at:mine&&mine.at?mine.at:Date.now()});
+    }).then(function(){return dbGet("groups/"+code+"/members")}).then(function(ms){
+      /* limit: prvních MAX_MEMBERS podle času připojení; kdo je za limitem, vypadne */
+      var list=Object.keys(ms||{}).map(function(k){return{k:k,at:(ms[k]&&ms[k].at)||0}})
+        .sort(function(a,b){return a.at-b.at||(a.k<b.k?-1:1)});
+      var rank=list.map(function(x){return x.k}).indexOf(me.uid);
+      if(rank>=MAX_MEMBERS||rank<0){
+        return dbDel("groups/"+code+"/members/"+me.uid).then(function(){
+          er.textContent="Skupina je plná ("+MAX_MEMBERS+" hráčů).";btn.disabled=false;
+        });
+      }
+      var jn={code:code,coachUid:g.coach,coach:g.coachName||"",group:g.name||code};
+      return dbPut("users/"+me.uid+"/joined",jn).then(function(){
+        me.joined=jn;S.owner=g.coach;S.ex=[];S.tr=[];S.rev=0;S.imgs={};saveLocal();
+        $("j-ok").textContent="Připojen ke skupině "+jn.group;
+        btn.textContent="Připojen ✓";
+        return syncAll(true).then(refreshMeta).then(function(){setTimeout(openMenu,900)});
+      });
+    });
+  }).catch(function(){er.textContent="Bez připojení k databázi. Zkus to znovu.";btn.disabled=false});
 };
-function openPTrain(){
+function renderPTrain(){
   var trs=TRS();
   $("pt-h").textContent="Tréninky";
   $("pt-items").innerHTML=trs.length?trs.map(function(t){
-    return tile('data-tid="'+t.id+'"',"cal",esc(t.name),cv(t.ids.length));
+    return tile('data-tid="'+esc(t.id)+'"',"cal",esc(t.name),cv(arr(t.ids).length));
   }).join(""): '<div class="empty">Zatím nejsou k dispozici žádné tréninky.</div>';
-  hideAll();show("ptrain",true);
 }
+function openPTrain(){hideAll();renderPTrain();show("ptrain",true)}
 $("pt-items").addEventListener("click",function(e){
   var o=e.target.closest(".opt");if(!o)return;
-  var t=TRS().filter(function(x){return String(x.id)===o.dataset.tid})[0];
-  if(t)lib(["ro","pl"],t.name,cv(t.ids.length),"ptrain",t.ids);
+  var t=TRS().filter(function(x){return x.id===o.dataset.tid})[0];
+  if(t)lib(["ro","pl"],t.name,cv(arr(t.ids).length),"ptrain",arr(t.ids));
 });
 
 draw();updCorner();
