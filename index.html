@@ -136,6 +136,30 @@ body.browse #d-del{display:flex}
 
 #corner{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:14px;z-index:60;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(17,26,35,.9);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer}
 .net{position:fixed;top:calc(env(safe-area-inset-top,0px) + 18px);right:14px;z-index:60;background:rgba(255,84,112,.14);border:1px solid rgba(255,84,112,.5);color:var(--hot);font-size:12.5px;font-weight:600;border-radius:999px;padding:5px 11px}
+.scr{padding-bottom:48px}
+.ver{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);z-index:61;text-align:center;color:var(--mute);font-size:12.5px;font-weight:500;letter-spacing:.3px;pointer-events:none}
+.chatscr{overflow:hidden;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+.chatscr h2{font-size:32px}
+.msgs{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 0}
+.day{align-self:center;color:var(--mute);font-size:12px;font-weight:600;margin:6px 0 2px}
+.msg{max-width:84%;padding:8px 12px 9px;border-radius:16px;background:var(--s1);border:1px solid var(--line)}
+.msg.me{align-self:flex-end;background:rgba(39,240,200,.12);border-color:rgba(39,240,200,.35);border-bottom-right-radius:6px}
+.msg.you{align-self:flex-start;border-bottom-left-radius:6px}
+.msg.pend{opacity:.6}
+.mh{display:flex;align-items:baseline;gap:6px;font-size:12.5px;color:var(--mute)}
+.mh b{color:var(--text);font-weight:600;font-size:13.5px}
+.rb{font-size:11px;font-weight:600;color:var(--neon);border:1px solid rgba(39,240,200,.4);border-radius:999px;padding:0 7px}
+.mh time{margin-left:auto;padding-left:10px}
+.mt{white-space:pre-wrap;word-break:break-word;font-size:16px;margin-top:2px}
+.cform{display:flex;gap:8px;align-items:flex-end}
+.cform textarea{flex:1;resize:none;max-height:120px;background:var(--s1);border:1px solid var(--line);color:var(--text);border-radius:14px;padding:12px 14px;font:inherit;font-size:16px;line-height:1.3}
+.cform textarea:focus-visible{outline:2px solid var(--neon);outline-offset:2px}
+.send{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:var(--neon);color:var(--on-neon);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.mrow{display:flex;gap:12px;align-items:center;background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.av.sm{width:42px;height:42px;font-size:17px;border-width:1.5px}
+.mi{display:flex;flex-direction:column;min-width:0}
+.mi b{font-size:16px;font-weight:600}
+.mi small{color:var(--mute);font-size:13.5px}
 </style>
 </head>
 <body>
@@ -152,9 +176,12 @@ body.browse #d-del{display:flex}
 <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
 <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></symbol>
 <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3L10 14M21 3l-7 18-4-8-8-4z"/></symbol>
 </defs></svg>
 
 <button id="corner" aria-label="Zpět" style="display:none"><svg class="ic"><use href="#i-back"/></svg></button>
+<div class="ver" id="ver" style="display:none">Verze 0.1</div>
 <div class="net gone" id="net" role="status">Offline · zobrazuji uložená data</div>
 
 <div class="splash brandbg" id="splash">
@@ -289,6 +316,16 @@ body.browse #d-del{display:flex}
   <div id="pt-items" style="display:contents"></div>
 </div>
 
+<div class="splash scr chatscr gone" id="chat">
+  <h2 id="ch-title">Chat</h2>
+  <div class="msgs" id="ch-list" aria-live="polite"></div>
+  <div class="err" id="ch-err" role="alert"></div>
+  <div class="cform">
+    <textarea id="ch-in" rows="1" maxlength="500" placeholder="Napiš zprávu…" aria-label="Zpráva"></textarea>
+    <button class="send" id="ch-send" aria-label="Odeslat"><svg class="ic"><use href="#i-send"/></svg></button>
+  </div>
+</div>
+
 <header>
   <h1 id="ttl">Knihovna cviků</h1>
   <div class="sub" id="sub"></div>
@@ -338,16 +375,16 @@ var LIC=["Bez licence","UEFA C","UEFA B","UEFA A","UEFA Pro","UEFA GK B","UEFA G
 var FOOT={"Pravá":"pravá noha","Levá":"levá noha","Obě":"obě nohy"};
 
 /* ---------- lokální stav (cache pro offline) ---------- */
-var S={me:null,owner:null,ex:[],tr:[],rev:0,grp:null,coach:null,imgs:{},online:true};
+var S={me:null,owner:null,ex:[],tr:[],rev:0,grp:null,coach:null,imgs:{},online:true,members:[],unread:false};
 var LS="gk2";
 (function(){
   try{
     var p=JSON.parse(localStorage.getItem(LS)||"null");
-    if(p&&typeof p==="object"){S.me=p.me||null;S.owner=p.owner||null;S.ex=p.ex||[];S.tr=p.tr||[];S.rev=p.rev||0;S.grp=p.grp||null;S.coach=p.coach||null}
+    if(p&&typeof p==="object"){S.me=p.me||null;S.owner=p.owner||null;S.ex=p.ex||[];S.tr=p.tr||[];S.rev=p.rev||0;S.grp=p.grp||null;S.coach=p.coach||null;S.members=p.members||[]}
   }catch(e){}
 })();
-function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({me:S.me,owner:S.owner,ex:S.ex,tr:S.tr,rev:S.rev,grp:S.grp,coach:S.coach}))}catch(e){}}
-function clearLocal(){S.me=null;S.owner=null;S.ex=[];S.tr=[];S.rev=0;S.grp=null;S.coach=null;S.imgs={};try{localStorage.removeItem(LS)}catch(e){}}
+function saveLocal(){if(!S.me)return;try{localStorage.setItem(LS,JSON.stringify({me:S.me,owner:S.owner,ex:S.ex,tr:S.tr,rev:S.rev,grp:S.grp,coach:S.coach,members:S.members}))}catch(e){}}
+function clearLocal(){S.me=null;S.owner=null;S.ex=[];S.tr=[];S.rev=0;S.grp=null;S.coach=null;S.imgs={};S.members=[];S.unread=false;try{localStorage.removeItem(LS)}catch(e){}}
 
 /* ---------- databáze (REST po záznamech) ---------- */
 function dbUrl(path,q){return DB_URL.replace(/\/+$/,"")+"/v2/"+path+".json"+(q?"?"+q:"")}
@@ -501,15 +538,37 @@ function refreshMe(){
     saveLocal();
   }).catch(function(){});
 }
+var sumSent="";
+function mySummary(){var p=(S.me&&S.me.profile)||{};return{name:S.me.name,club:p.club||"",age:p.age||"",h:p.h||"",w:p.w||"",foot:p.foot||""}}
+/* hráč do skupiny zapíše krátký přehled profilu, aby ho trenér viděl v seznamu členů */
+function pushMySummary(){
+  var me=S.me;if(!me||me.role!=="player"||!me.joined)return Promise.resolve();
+  var sm=mySummary(),sig=JSON.stringify(sm)+me.joined.code;
+  if(sig===sumSent)return Promise.resolve();
+  var path="groups/"+me.joined.code+"/members/"+me.uid;
+  return dbGet(path+"/at").then(function(at){
+    if(!at)return;
+    return dbPatch(path,sm).then(function(){sumSent=sig});
+  }).catch(function(){});
+}
 function refreshMeta(){
   var me=S.me;if(!me)return Promise.resolve();
   var code=me.role==="coach"?me.groupCode:(me.joined&&me.joined.code);
   var jobs=[];
   if(code){
-    jobs.push(Promise.all([dbGet("groups/"+code+"/name"),dbGet("groups/"+code+"/members","shallow=true")]).then(function(r){
-      S.grp=r[0]===null?null:{code:code,name:r[0],count:Object.keys(r[1]||{}).length};
-    }));
-  }else S.grp=null;
+    if(me.role==="coach"){
+      jobs.push(Promise.all([dbGet("groups/"+code+"/name"),dbGet("groups/"+code+"/members")]).then(function(r){
+        var ms=r[1]||{};
+        S.members=Object.keys(ms).map(function(k){var v=ms[k]||{};v.uid=k;return v}).sort(function(a,b){return (a.at||0)-(b.at||0)});
+        S.grp=r[0]===null?null:{code:code,name:r[0],count:S.members.length};
+      }));
+    }else{
+      jobs.push(Promise.all([dbGet("groups/"+code+"/name"),dbGet("groups/"+code+"/members","shallow=true")]).then(function(r){
+        S.grp=r[0]===null?null:{code:code,name:r[0],count:Object.keys(r[1]||{}).length};
+      }));
+      jobs.push(pushMySummary());
+    }
+  }else{S.grp=null;S.members=[]}
   if(me.role==="player"&&me.joined&&me.joined.coachUid){
     var cu=me.joined.coachUid;
     jobs.push(Promise.all([dbGet("users/"+cu+"/profile/club"),dbGet("users/"+cu+"/profile/lic")]).then(function(r){
@@ -535,7 +594,7 @@ function tick(){
   var pre=(tickN%5===0)?refreshMe():Promise.resolve();
   return pre.then(function(){return syncAll(false)}).then(function(ch){
     var meta=(tickN%3===0)||curView()==="group";
-    return (meta?refreshMeta():Promise.resolve()).then(function(){if(ch||meta)rerender()});
+    return (meta?refreshMeta():Promise.resolve()).then(function(){return peekChat()}).then(function(cc){if(ch||meta||cc)rerender()});
   });
 }
 setInterval(tick,POLL_MS);
@@ -647,7 +706,7 @@ $("d-del").onclick=function(){
 };
 
 /* ---------- navigace ---------- */
-var OV=["role","login","cmenu","prof","xform","tform","tlist","group","pmenu","join","ptrain"];
+var OV=["role","login","cmenu","prof","xform","tform","tlist","group","pmenu","join","ptrain","chat"];
 var PAR={role:"splash",login:"role",cmenu:"splash",xform:"cmenu",tform:"lib",tlist:"cmenu",group:"cmenu",pmenu:"splash",join:"pmenu",ptrain:"pmenu"};
 function hideAll(){OV.forEach(function(i){show(i,false)});$("sheet").classList.remove("open")}
 function nav(v){hideAll();
@@ -660,16 +719,22 @@ function nav(v){hideAll();
   else if(v==="group")openGroup();
   else if(v==="pmenu")openMenu();
   else if(v==="ptrain")openPTrain();
-  else if(v==="join")openJoin()}
+  else if(v==="join")openJoin();
+  else if(v==="chat")openChat()}
 function curView(){
   if(!$("splash").classList.contains("gone"))return "splash";
   for(var i=0;i<OV.length;i++){if(!$(OV[i]).classList.contains("gone"))return OV[i]}
   return $("sheet").classList.contains("open")?"detail":"lib"}
 function goBack(){var v=curView();
   if(v==="detail"){$("sheet").classList.remove("open");return}
-  var t=v==="lib"?libRet:v==="prof"?(S.me&&S.me.role==="coach"?"cmenu":"pmenu"):PAR[v];
+  var t=v==="lib"?libRet:(v==="prof"||v==="chat")?(S.me&&S.me.role==="coach"?"cmenu":"pmenu"):PAR[v];
   nav(t)}
-function updCorner(){$("corner").style.display=curView()==="splash"?"none":"flex"}
+var VER_VIEWS=["splash","role","login","cmenu","pmenu"];
+function updCorner(){
+  var v=curView();
+  $("corner").style.display=v==="splash"?"none":"flex";
+  $("ver").style.display=VER_VIEWS.indexOf(v)>-1?"block":"none";
+}
 $("corner").onclick=goBack;
 new MutationObserver(updCorner).observe(document.body,{attributes:true,subtree:true,attributeFilter:["class"]});
 
@@ -804,7 +869,7 @@ $("pf-save").onclick=function(){
   };
   $("pf-err").textContent="";$("pf-ok").textContent="Ukládám…";
   dbPut("users/"+u.uid+"/profile",p).then(function(){
-    u.profile=p;saveLocal();$("pf-ok").textContent="Profil uložen.";
+    u.profile=p;saveLocal();$("pf-ok").textContent="Profil uložen.";sumSent="";pushMySummary();
   }).catch(function(){$("pf-ok").textContent="";$("pf-err").textContent="Profil se nepodařilo uložit (bez připojení?)."});
 };
 function profCardHtml(u,sub){
@@ -825,6 +890,7 @@ function renderCMenu(){
     tile('id="m-plan"',"clip","Složit trénink","Vybrat cviky do nového tréninku")+
     tile('id="m-tr"',"cal","Moje tréninky",tn(TRS().length))+
     tile('id="m-grp"',"users","Moje skupina",gTxt)+
+    chatTile("m-chat")+
     tile('id="m-out"',"out","Odhlásit se","","out");
 }
 function openCMenu(){
@@ -841,6 +907,7 @@ $("c-body").addEventListener("click",function(e){
   else if(i==="m-plan"){lib([],"Složit trénink","Vyber cviky a ulož trénink","cmenu");bg()}
   else if(i==="m-tr"){openTList();bg()}
   else if(i==="m-grp")openGroup();
+  else if(i==="m-chat")openChat();
   else if(i==="m-out")logout();
 });
 
@@ -956,11 +1023,24 @@ $("tl-items").addEventListener("click",function(e){
 });
 
 /* ---------- skupina trenéra ---------- */
+function membersHtml(){
+  var n=S.members.length;
+  var h='<div class="fl">Hráči ve skupině ('+n+' / '+MAX_MEMBERS+')</div>';
+  if(!n)return h+'<div class="note">Zatím se nikdo nepřipojil. Pošli hráčům kód.</div>';
+  S.members.forEach(function(m){
+    var l1=[m.club,m.age?ageTxt(+m.age):""].filter(Boolean).join(" · ");
+    var l2=[m.h?m.h+" cm":"",m.w?m.w+" kg":"",m.foot?(FOOT[m.foot]||m.foot):""].filter(Boolean).join(" · ");
+    h+='<div class="mrow"><span class="av sm">'+esc(initials(m.name))+'</span><div class="mi"><b>'+esc(m.name)+'</b><small>'+esc(l1||"Profil zatím nevyplněn")+'</small>'+(l2?'<small>'+esc(l2)+'</small>':'')+'</div></div>';
+  });
+  return h;
+}
 function renderGroup(){
   var u=S.me;if(!u)return;
   var code=u.groupCode||"",g=S.grp;
   $("g-body").innerHTML=
-    (code?('<div class="gn">'+esc((g&&g.name)||"")+'</div><div class="codebox">'+esc(code)+'</div><div class="note" id="g-count">Připojených hráčů: '+(g?g.count:0)+' / '+MAX_MEMBERS+'</div>')
+    (code?('<div class="gn">'+esc((g&&g.name)||"")+'</div><div class="codebox">'+esc(code)+'</div><div class="note" id="g-count">Připojených hráčů: '+(g?g.count:0)+' / '+MAX_MEMBERS+'</div>'
+          +'<button class="btn" id="g-chat" style="margin-top:4px">'+ic("chat")+'Otevřít chat skupiny</button>'
+          +'<div id="g-members" style="display:contents">'+membersHtml()+'</div>')
          :'<div class="lead">Vytvoř název skupiny a kód. Hráči ho zadají na svém telefonu a uvidí tvoje cviky a tréninky.</div>')+
     '<label class="fl" for="g-name">Název skupiny</label>'+
     '<input class="in" id="g-name" value="'+esc((g&&g.name)||"Brankáři")+'" placeholder="Např. U19 Brankáři">'+
@@ -971,6 +1051,7 @@ function renderGroup(){
 }
 function updGroupCount(){
   var el=$("g-count");if(el&&S.grp)el.textContent="Připojených hráčů: "+S.grp.count+" / "+MAX_MEMBERS;
+  var mb=$("g-members");if(mb)mb.innerHTML=membersHtml();
 }
 function openGroup(){
   hideAll();renderGroup();show("group",true);
@@ -979,6 +1060,7 @@ function openGroup(){
     updGroupCount()}});
 }
 $("g-body").addEventListener("click",function(e){
+  if(e.target&&e.target.closest&&e.target.closest("#g-chat")){openChat();return}
   if(!e.target||e.target.id!=="g-save")return;
   var me=S.me;if(!me||me.role!=="coach")return;
   var nm=($("g-name").value.trim()||"Brankáři"),er=$("g-err"),btn=$("g-save");
@@ -1021,6 +1103,7 @@ function renderMenu(){
     tile('id="p-join"',"users", j ? "Připojen: "+j.group : "Připojit se ke skupině", j ? ("Kód "+j.code+" · změnit skupinu") : "Zadej kód od trenéra")+
     tile('id="p-tr"',"cal","Tréninky",tn(TRS().length))+
     tile('id="p-cat"',"book","Cviky podle kategorie",cv(EXS().length))+
+    chatTile("p-chat")+
     tile('id="p-out"',"out","Odhlásit se","","out");
 }
 function openMenu(){
@@ -1035,6 +1118,7 @@ $("p-opts").addEventListener("click",function(e){
   else if(i==="p-join")openJoin();
   else if(i==="p-tr"){openPTrain();bg()}
   else if(i==="p-cat"){lib(["ro"],"Cviky podle kategorie",(S.me.joined&&S.me.joined.group)||"Nejdřív se připoj ke skupině","pmenu");bg()}
+  else if(i==="p-chat")openChat();
   else if(i==="p-out")logout();
 });
 function openJoin(){
@@ -1057,7 +1141,7 @@ $("j-go").onclick=function(){
     var oldCode=me.joined&&me.joined.code;
     var leave=(oldCode&&oldCode!==code)?dbDel("groups/"+oldCode+"/members/"+me.uid).catch(function(){}):Promise.resolve();
     return leave.then(function(){
-      return dbPut("groups/"+code+"/members/"+me.uid,{name:me.name,at:mine&&mine.at?mine.at:Date.now()});
+      return dbPut("groups/"+code+"/members/"+me.uid,Object.assign({at:mine&&mine.at?mine.at:Date.now()},mySummary()));
     }).then(function(){return dbGet("groups/"+code+"/members")}).then(function(ms){
       /* limit: prvních MAX_MEMBERS podle času připojení; kdo je za limitem, vypadne */
       var list=Object.keys(ms||{}).map(function(k){return{k:k,at:(ms[k]&&ms[k].at)||0}})
@@ -1091,6 +1175,93 @@ $("pt-items").addEventListener("click",function(e){
   var t=TRS().filter(function(x){return x.id===o.dataset.tid})[0];
   if(t)lib(["ro","pl"],t.name,cv(arr(t.ids).length),"ptrain",arr(t.ids));
 });
+
+/* ---------- chat skupiny ---------- */
+var chat={code:"",msgs:[],pend:[],loaded:false,err:false,sig:""};
+var CHAT_Q="orderBy=%22%24key%22&limitToLast=";
+function chatCode(){var m=S.me;if(!m)return "";return m.role==="coach"?(m.groupCode||""):(m.joined?m.joined.code:"")}
+function groupName(){var m=S.me;if(!m)return "";return m.role==="coach"?((S.grp&&S.grp.name)||"Skupina"):((m.joined&&m.joined.group)||"Skupina")}
+function readGet(c){try{return localStorage.getItem("gk2-read-"+c)||""}catch(e){return ""}}
+function readSet(c,k){try{localStorage.setItem("gk2-read-"+c,k)}catch(e){}}
+function chatList(o){return Object.keys(o||{}).sort().map(function(k){var v=o[k];v.id=k;return v})}
+function newChatId(){return ("000000000"+Date.now().toString(36)).slice(-9)+Math.random().toString(36).slice(2,5)}
+function p2(n){return (n<10?"0":"")+n}
+function fmtTime(t){var d=new Date(t);return p2(d.getHours())+":"+p2(d.getMinutes())}
+function dayKey(t){var d=new Date(t);return d.getFullYear()+"-"+d.getMonth()+"-"+d.getDate()}
+function dayLabel(t){var d=new Date(t),n=Date.now();
+  if(dayKey(t)===dayKey(n))return "Dnes";
+  if(dayKey(t)===dayKey(n-864e5))return "Včera";
+  return d.getDate()+". "+(d.getMonth()+1)+"."}
+function chatTile(id){
+  var c=chatCode(),m=S.me;
+  var sm=!c?(m.role==="coach"?"Nejdřív vytvoř skupinu":"Nejdřív se připoj ke skupině")
+    :(S.unread?'<span style="color:var(--neon);font-weight:600">● Nové zprávy</span>':esc(groupName()));
+  return tile('id="'+id+'"',"chat","Chat skupiny",sm);
+}
+/* malý dotaz na poslední zprávu – pozná, jestli je něco nepřečteného */
+function peekChat(){
+  var c=chatCode();
+  if(!c||!S.me||curView()==="chat"){var was=S.unread;if(!c)S.unread=false;return Promise.resolve(was!==S.unread)}
+  return dbGet("chat/"+c,CHAT_Q+"1").then(function(o){
+    var l=chatList(o),last=l[l.length-1];
+    var un=!!(last&&last.id>readGet(c)&&last.u!==S.me.uid);
+    var chg=un!==S.unread;S.unread=un;return chg;
+  }).catch(function(){return false});
+}
+function renderChat(force){
+  var box=$("ch-list"),near=box.scrollHeight-box.scrollTop-box.clientHeight<80;
+  var all=chat.msgs.concat(chat.pend),h="",last="";
+  if(!all.length)h='<div class="note" style="text-align:center;margin:auto">'+(chat.err?"Bez připojení – zprávy se nepodařilo načíst.":chat.loaded?"Zatím tu nic není. Napiš první zprávu.":"Načítám zprávy…")+'</div>';
+  all.forEach(function(m){
+    var dk=dayKey(m.c);if(dk!==last){h+='<div class="day">'+dayLabel(m.c)+'</div>';last=dk}
+    var mine=m.u===S.me.uid;
+    h+='<div class="msg '+(mine?"me":"you")+(m.pending?" pend":"")+'"><div class="mh">'
+      +(mine?"":'<b>'+esc(m.n)+'</b>')+(m.r==="coach"&&!mine?'<span class="rb">Trenér</span>':'')
+      +'<time>'+fmtTime(m.c)+(m.pending?" · odesílá se…":"")+'</time></div><div class="mt">'+esc(m.t)+'</div></div>';
+  });
+  box.innerHTML=h;
+  if(force||near)box.scrollTop=box.scrollHeight;
+}
+function loadChat(force){
+  var c=chat.code;if(!c)return Promise.resolve();
+  return dbGet("chat/"+c,CHAT_Q+"80").then(function(o){
+    if(c!==chat.code)return;
+    var l=chatList(o),sig=l.length+":"+(l.length?l[l.length-1].id:"");
+    var changed=sig!==chat.sig;chat.sig=sig;chat.msgs=l;chat.err=false;chat.loaded=true;
+    if(l.length)readSet(c,l[l.length-1].id);
+    S.unread=false;
+    if(changed||force)renderChat(force);
+  }).catch(function(){chat.err=true;if(!chat.msgs.length)renderChat(true)});
+}
+function openChat(){
+  var c=chatCode();
+  if(!c){if(S.me&&S.me.role==="coach")openGroup();else openJoin();return}
+  hideAll();
+  chat.code=c;chat.msgs=[];chat.pend=[];chat.loaded=false;chat.err=false;chat.sig="";
+  $("ch-title").textContent=groupName();$("ch-err").textContent="";$("ch-in").value="";$("ch-in").style.height="auto";
+  renderChat(true);show("chat",true);loadChat(true);
+}
+function sendChat(){
+  var m=S.me,c=chat.code,inp=$("ch-in"),t=inp.value.trim();
+  if(!m||!c||!t)return;
+  var id=newChatId(),rec={u:m.uid,n:m.name,r:m.role,t:t.slice(0,500),c:Date.now()};
+  var p=Object.assign({id:id,pending:true},rec);
+  chat.pend.push(p);$("ch-err").textContent="";
+  inp.value="";inp.style.height="auto";renderChat(true);
+  dbPut("chat/"+c+"/"+id,rec).then(function(){
+    chat.pend=chat.pend.filter(function(x){return x!==p});
+    return loadChat(true);
+  }).catch(function(){
+    chat.pend=chat.pend.filter(function(x){return x!==p});
+    $("ch-err").textContent="Zprávu se nepodařilo odeslat (bez připojení?). Zkus to znovu.";
+    if(!inp.value)inp.value=t;
+    renderChat(true);
+  });
+}
+$("ch-send").onclick=sendChat;
+$("ch-in").addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendChat()}});
+$("ch-in").addEventListener("input",function(){this.style.height="auto";this.style.height=Math.min(this.scrollHeight,120)+"px"});
+setInterval(function(){if(curView()==="chat"&&!document.hidden)loadChat(false)},2500);
 
 draw();updCorner();
 </script>
